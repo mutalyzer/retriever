@@ -1,11 +1,15 @@
 import pytest
+import requests
 
+from mutalyzer_retriever.configuration import DEFAULT_TIMEOUT
 from mutalyzer_retriever.retriever import (
     NoReferenceError,
     NoReferenceRetrieved,
     _fetch_unknown_source,
     _raise_error,
     extract_feature_model,
+    get_annotations_from_file_cache,
+    get_reference_model_segmented,
 )
 
 
@@ -176,3 +180,63 @@ def test_extract_feature_model_siblings_true_keeps_unmatched_siblings():
     model, _, _ = extract_feature_model(_sample_annotations(), "mrna1", siblings=True)
     gene = model["features"][0]
     assert [f["id"] for f in gene["features"]] == ["mrna1", "mrna2"]
+
+
+class _Response:
+    def __init__(self, status_code, text):
+        self.status_code = status_code
+        self.text = text
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(self.status_code)
+
+
+def test_get_reference_model_segmented_api_cache(monkeypatch):
+    calls = []
+    responses = [
+        _Response(200, '{"id": "NC_000011.10"}'),
+        _Response(500, '{"error": "unavailable"}'),
+    ]
+
+    def get(url, params, timeout):
+        calls.append((requests.Request("GET", url, params=params).prepare().url, timeout))
+        return responses.pop(0)
+
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_url", lambda: "http://cache")
+    monkeypatch.setattr("mutalyzer_retriever.retriever.requests.get", get)
+    monkeypatch.setattr(
+        "mutalyzer_retriever.retriever.get_from_file_cache",
+        lambda r_id: {"annotations": {"id": r_id}, "sequence": {}},
+    )
+
+    assert get_reference_model_segmented(
+        "NC_000011.10", "NM_003002.4&x=1", timeout=20
+    ) == {"id": "NC_000011.10"}
+    # An HTTP error falls back to the file cache (which has no NM_Y).
+    assert get_reference_model_segmented("NC_000011.10", "NM_Y") is None
+    # Without a feature the file cache is used, which also gives the sequence.
+    assert get_reference_model_segmented("NC_000011.10") == {
+        "annotations": {"id": "NC_000011.10"},
+        "sequence": {},
+    }
+    assert calls == [
+        (
+            "http://cache/reference_model_segmented/NC_000011.10?feature_id=NM_003002.4%26x%3D1"
+            "&siblings=False&ancestors=True&descendants=True",
+            20,
+        ),
+        (
+            "http://cache/reference_model_segmented/NC_000011.10?feature_id=NM_Y"
+            "&siblings=False&ancestors=True&descendants=True",
+            DEFAULT_TIMEOUT,
+        ),
+    ]
+
+
+def test_annotations_file_cache_miss_not_cached(monkeypatch, tmp_path):
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_dir", lambda: str(tmp_path))
+
+    assert get_annotations_from_file_cache("NM_000000.1") is None
+    (tmp_path / "NM_000000.1.annotations").write_text('{"id": "NM_000000.1"}')
+    assert get_annotations_from_file_cache("NM_000000.1") == {"id": "NM_000000.1"}

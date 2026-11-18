@@ -1,4 +1,10 @@
-from mutalyzer_retriever.retriever import retrieve_raw
+from mutalyzer_retriever.retriever import (
+    get_chromosome_from_selector,
+    get_gene_suggestions,
+    get_overlap_models,
+    get_reference_model,
+    retrieve_raw,
+)
 from mutalyzer_retriever.sources import ensembl
 
 
@@ -61,3 +67,31 @@ def test_get_transcript_api_base_forwards_timeout(monkeypatch):
     ensembl.get_transcript_api_base("ENST00000304494", 10, "ensembl_tark", timeout=42)
 
     assert calls == [("ENST00000304494", ensembl.settings.get("ENSEMBL_TARK_API"), 42)]
+
+
+def test_api_cache_requests_forward_timeout(monkeypatch):
+    timeouts = []
+
+    class Response:
+        text = "{}"
+
+        def raise_for_status(self):
+            pass
+
+    def get(url, timeout, params=None):
+        timeouts.append(timeout)
+        return Response()
+
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_url", lambda: "http://cache")
+    monkeypatch.setattr("mutalyzer_retriever.retriever.requests.get", get)
+    monkeypatch.setattr("mutalyzer_retriever.retriever.get_from_file_cache", lambda r_id: {})
+    monkeypatch.setattr(
+        "mutalyzer_retriever.retriever.retrieve_model", lambda r_id, timeout: {}
+    )
+
+    get_reference_model("NC_000011.10", "NM_003002.4", timeout=20)
+    get_overlap_models("NC_000011.10", 1, 2, timeout=20)
+    get_chromosome_from_selector("GRCh38", "NM_003002.4", timeout=20)
+    get_gene_suggestions("SDHD", timeout=20)
+
+    assert timeouts == [20, 20, 20, 20]

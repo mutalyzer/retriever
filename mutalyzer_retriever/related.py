@@ -24,7 +24,9 @@ def get_cds_to_mrna(cds_id, timeout=DEFAULT_TIMEOUT):
         if api_url:
             url = api_url + "/cds_to_mrna/" + cds_id
             try:
-                annotations = json.loads(requests.get(url, timeout=timeout).text)
+                response = requests.get(url, timeout=timeout)
+                response.raise_for_status()
+                annotations = json.loads(response.text)
             except Exception:
                 return
             if annotations.get("mrna_id"):

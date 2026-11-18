@@ -268,31 +268,45 @@ def retrieve_model_from_file(paths=None, is_lrg=False):
     return model
 
 
-@lru_cache(maxsize=lru_cache_maxsize())
+def _file_cache_path(r_id, extension):
+    cache_path = cache_dir()
+    if cache_path and (Path(cache_path) / (r_id + extension)).is_file():
+        return Path(cache_path) / (r_id + extension)
+
+
+# Only reads are cached, not misses: get_reference_model can add the files later.
 def get_annotations_from_file_cache(r_id):
-    cache_path = cache_dir()
-    if cache_path and (Path(cache_path) / (r_id + ".annotations")).is_file():
-        with open(Path(cache_path) / (r_id + ".annotations"), encoding="utf-8") as json_file:
-            return json.load(json_file)
+    path = _file_cache_path(r_id, ".annotations")
+    if path:
+        return _read_annotations(path)
+
+
+def get_sequence_from_file_cache(r_id):
+    path = _file_cache_path(r_id, ".sequence")
+    if path:
+        return _read_sequence(path)
 
 
 @lru_cache(maxsize=lru_cache_maxsize())
-def get_sequence_from_file_cache(r_id):
-    cache_path = cache_dir()
-    if cache_path and (Path(cache_path) / (r_id + ".sequence")).is_file():
-        with open(Path(cache_path) / (r_id + ".sequence"), encoding="utf-8") as seq_file:
-            return {"seq": seq_file.read()}
+def _read_annotations(path):
+    with open(path, encoding="utf-8") as json_file:
+        return json.load(json_file)
 
 
-def get_from_api_cache(r_id, s_id):
+@lru_cache(maxsize=lru_cache_maxsize())
+def _read_sequence(path):
+    with open(path, encoding="utf-8") as seq_file:
+        return {"seq": seq_file.read()}
+
+
+def get_from_api_cache(r_id, s_id, timeout=DEFAULT_TIMEOUT):
     api_url = cache_url()
     if api_url:
         url = api_url + "/reference/" + r_id
-        if s_id:
-            url += f"?selector_id={s_id}"
         try:
-            annotations = requests.get(url).text
-            annotations = json.loads(annotations)
+            response = requests.get(url, params={"selector_id": s_id}, timeout=timeout)
+            response.raise_for_status()
+            annotations = json.loads(response.text)
             sequence = get_sequence_from_file_cache(r_id)
         except Exception:
             return
@@ -311,14 +325,17 @@ def get_from_file_cache(r_id):
         return {"annotations": annotations, "sequence": sequence}
 
 
-def get_overlap_models(r_id, l_min, l_max):
+def get_overlap_models(r_id, l_min, l_max, timeout=DEFAULT_TIMEOUT):
     api_url = cache_url()
     if api_url:
-        url = f"{api_url}/overlap/{r_id}?min={l_min}&max={l_max}"
+        url = f"{api_url}/overlap/{r_id}"
         try:
             # print("- get overlap models from api cache")
-            annotations = requests.get(url).text
-            annotations = json.loads(annotations)
+            response = requests.get(
+                url, params={"min": l_min, "max": l_max}, timeout=timeout
+            )
+            response.raise_for_status()
+            annotations = json.loads(response.text)
         except Exception:
             return
         return annotations
@@ -329,7 +346,7 @@ def get_overlap_models(r_id, l_min, l_max):
 
 def get_reference_model(r_id, s_id=None, timeout=DEFAULT_TIMEOUT):
 
-    model = get_from_api_cache(r_id, s_id)
+    model = get_from_api_cache(r_id, s_id, timeout)
     if model:
         model["annotations"]["source"] = "api_cache"
         return model
@@ -363,18 +380,19 @@ def get_reference_model_segmented(
 ):
     def _get_from_api_cache():
         api_url = cache_url()
-        if api_url:
-            if feature_id is not None:
-                args = f"&feature_ud={descendants}"
-            else:
-                args = ""
-            args += (
-                f"&siblings={siblings}&ancestors={ancestors}&descendants={descendants}"
-            )
-            url = f"{api_url}/reference_model_segmented/{reference_id}{args}"
+        # Only with a feature: without one, the cache API returns no sequence.
+        if api_url and feature_id:
+            url = f"{api_url}/reference_model_segmented/{reference_id}"
+            params = {
+                "feature_id": feature_id,
+                "siblings": siblings,
+                "ancestors": ancestors,
+                "descendants": descendants,
+            }
             try:
-                annotations = requests.get(url).text
-                return json.loads(annotations)
+                response = requests.get(url, params=params, timeout=timeout)
+                response.raise_for_status()
+                return json.loads(response.text)
             except Exception:
                 return
 
@@ -396,24 +414,29 @@ def get_reference_model_segmented(
     return model
 
 
-def get_chromosome_from_selector(assembly_id, selector_id):
+def get_chromosome_from_selector(assembly_id, selector_id, timeout=DEFAULT_TIMEOUT):
     api_url = cache_url()
     if api_url:
-        url = f"{api_url}/chromosome_from_selector/{selector_id}?assembly_id={assembly_id}"
+        url = f"{api_url}/chromosome_from_selector/{selector_id}"
         try:
-            response = requests.get(url).text
-            return json.loads(response)["id"]
+            response = requests.get(
+                url, params={"assembly_id": assembly_id}, timeout=timeout
+            )
+            response.raise_for_status()
+            return json.loads(response.text)["id"]
         except Exception:
             return None
     return None
 
 
-def get_gene_suggestions(gene):
+def get_gene_suggestions(gene, timeout=DEFAULT_TIMEOUT):
     api_url = cache_url()
     if api_url:
         url = f"{api_url}/gene_suggestions/{gene}"
         try:
-            return json.loads(requests.get(url).text)
+            response = requests.get(url, timeout=timeout)
+            response.raise_for_status()
+            return json.loads(response.text)
         except Exception:
             return None
     return None
