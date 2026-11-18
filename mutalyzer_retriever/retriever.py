@@ -448,12 +448,13 @@ def extract_feature_model(
     output_model = None
     just_found = False
     if feature.get("id") is not None and feature_id == feature["id"]:
-        output_model = deepcopy(feature)
         if not descendants:
-            if output_model.get("features"):
-                output_model.pop("features")
+            # Leave the children out before copying (a chromosome has many).
+            output_model = {
+                k: deepcopy(v) for k, v in feature.items() if k != "features" or not v
+            }
             return output_model, True, True
-        return output_model, True, False
+        return deepcopy(feature), True, False
     if feature.get("features"):
         for f in feature["features"]:
             output_model, just_found, propagate = extract_feature_model(
