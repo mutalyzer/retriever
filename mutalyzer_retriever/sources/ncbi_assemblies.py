@@ -104,7 +104,9 @@ def _merge(new, old):
     ts_new = _get_transcripts_mappings(new)
     ts_old = _get_transcripts_mappings(old)
 
-    ts_not_in = sorted(set(ts_old) - set(ts_new))
+    # In the order of the old model (most recent release first), so that the first of
+    # several copies of an id (e.g. a protein shared by transcript versions) is the newest.
+    ts_not_in = [t for t in ts_old if t not in ts_new]
     # Old gene index -> index of the same gene in the new model (or None).
     gene_cache = {}
 

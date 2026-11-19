@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from mutalyzer_retriever.sources.ncbi_assemblies import (
+    _merge,
     get_annotation_models,
     load_metadata,
 )
@@ -63,3 +64,27 @@ def test_ncbi_assemblies_restrict_ref_id_and_assembly_id():
     ref_id = "NT_113901.1"
     models = get_annotation_models(metadata, ref_id_start=ref_id)
     assert models[assembly_id][ref_id] == _expected_model(ref_id)
+
+
+def test_merge_keeps_the_most_recent_copy_first():
+    # NM_1.1 (oldest) and NM_1.2 share the protein NP_1.1; the newest release has
+    # neither, so the first NP_1.1 found must be the one of NM_1.2.
+    def location(start, end):
+        return {"type": "range", "start": {"type": "point", "position": start},
+                "end": {"type": "point", "position": end}}
+
+    def release(freeze_date_id, transcript_id):
+        transcript = {"id": transcript_id, "type": "mRNA", "location": location(0, 10),
+                      "features": [{"id": "NP_1.1", "type": "CDS", "location": location(2, 8)}]}
+        gene = {"id": "G", "type": "gene", "location": location(0, 10), "features": [transcript]}
+        annotations = {"freeze_date_id": freeze_date_id, "full_assembly_name": "A",
+                       "full_assembly_accession": "A.1"}
+        return {"id": "REF", "type": "record", "location": location(0, 10),
+                "qualifiers": {"annotations": annotations}, "features": [gene]}
+
+    model = release("1", "NM_1.1")
+    for freeze_date_id, transcript_id in (("2", "NM_1.2"), ("3", "NM_2.1")):
+        newer = release(freeze_date_id, transcript_id)
+        _merge(newer, model)
+        model = newer
+    assert [t["id"] for t in model["features"][0]["features"]] == ["NM_2.1", "NM_1.2", "NM_1.1"]

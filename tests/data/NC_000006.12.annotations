@@ -864,74 +864,6 @@
         "type": "range",
         "start": {
           "type": "point",
-          "position": 26780621
-        },
-        "end": {
-          "type": "point",
-          "position": 26780695
-        },
-        "strand": 1
-      },
-      "id": "TRNAI-AAU",
-      "qualifiers": {
-        "name": "TRNAI-AAU",
-        "annotation_added_from": {
-          "freeze_date_id": "20190607",
-          "full_assembly_name": "GRCh38.p13",
-          "full_assembly_accession": "GCF_000001405.39"
-        }
-      },
-      "features": [
-        {
-          "type": "ncRNA",
-          "location": {
-            "type": "range",
-            "start": {
-              "type": "point",
-              "position": 26780621
-            },
-            "end": {
-              "type": "point",
-              "position": 26780695
-            },
-            "strand": 1
-          },
-          "id": "TRNAI-AAU",
-          "qualifiers": {
-            "biotype": "tRNA",
-            "annotation_added_from": {
-              "freeze_date_id": "20190607",
-              "full_assembly_name": "GRCh38.p13",
-              "full_assembly_accession": "GCF_000001405.39"
-            }
-          },
-          "features": [
-            {
-              "type": "exon",
-              "location": {
-                "type": "range",
-                "start": {
-                  "type": "point",
-                  "position": 26780621
-                },
-                "end": {
-                  "type": "point",
-                  "position": 26780695
-                },
-                "strand": 1
-              },
-              "id": "exon-TRNAI-AAU-1"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "type": "gene",
-      "location": {
-        "type": "range",
-        "start": {
-          "type": "point",
           "position": 26766233
         },
         "end": {
@@ -989,6 +921,74 @@
                 "strand": 1
               },
               "id": "exon-TRNAM-CAU-1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "gene",
+      "location": {
+        "type": "range",
+        "start": {
+          "type": "point",
+          "position": 26780621
+        },
+        "end": {
+          "type": "point",
+          "position": 26780695
+        },
+        "strand": 1
+      },
+      "id": "TRNAI-AAU",
+      "qualifiers": {
+        "name": "TRNAI-AAU",
+        "annotation_added_from": {
+          "freeze_date_id": "20190607",
+          "full_assembly_name": "GRCh38.p13",
+          "full_assembly_accession": "GCF_000001405.39"
+        }
+      },
+      "features": [
+        {
+          "type": "ncRNA",
+          "location": {
+            "type": "range",
+            "start": {
+              "type": "point",
+              "position": 26780621
+            },
+            "end": {
+              "type": "point",
+              "position": 26780695
+            },
+            "strand": 1
+          },
+          "id": "TRNAI-AAU",
+          "qualifiers": {
+            "biotype": "tRNA",
+            "annotation_added_from": {
+              "freeze_date_id": "20190607",
+              "full_assembly_name": "GRCh38.p13",
+              "full_assembly_accession": "GCF_000001405.39"
+            }
+          },
+          "features": [
+            {
+              "type": "exon",
+              "location": {
+                "type": "range",
+                "start": {
+                  "type": "point",
+                  "position": 26780621
+                },
+                "end": {
+                  "type": "point",
+                  "position": 26780695
+                },
+                "strand": 1
+              },
+              "id": "exon-TRNAI-AAU-1"
             }
           ]
         }
