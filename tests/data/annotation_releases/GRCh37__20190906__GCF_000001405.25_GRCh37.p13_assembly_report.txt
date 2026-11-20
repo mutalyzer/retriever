@@ -1,0 +1,43 @@
+# Assembly name:  GRCh37.p13
+# Description:    Genome Reference Consortium Human Build 37 patch release 13 (GRCh37.p13)
+# Organism name:  Homo sapiens (human)
+# Taxid:          9606
+# BioProject:     PRJNA31257
+# Submitter:      Genome Reference Consortium
+# Date:           2013-06-28
+# Assembly type:  haploid-with-alt-loci
+# Release type:   patch
+# Assembly level: Chromosome
+# Genome representation: full
+# GenBank assembly accession: GCA_000001405.14
+# RefSeq assembly accession: GCF_000001405.25
+# RefSeq assembly and GenBank assemblies identical: yes
+#
+## Assembly-Units:
+## GenBank Unit Accession	RefSeq Unit Accession	Assembly-Unit name
+## GCA_000001305.1	GCF_000001305.13	Primary Assembly
+## GCA_000005045.13	GCF_000005045.12	PATCHES
+## GCA_000001315.1	GCF_000001315.1	ALT_REF_LOCI_1
+## GCA_000001325.1	GCF_000001325.2	ALT_REF_LOCI_2
+## GCA_000001335.1	GCF_000001335.1	ALT_REF_LOCI_3
+## GCA_000001345.1	GCF_000001345.1	ALT_REF_LOCI_4
+## GCA_000001355.1	GCF_000001355.1	ALT_REF_LOCI_5
+## GCA_000001365.1	GCF_000001365.2	ALT_REF_LOCI_6
+## GCA_000001375.1	GCF_000001375.1	ALT_REF_LOCI_7
+## GCA_000001385.1	GCF_000001385.1	ALT_REF_LOCI_8
+## GCA_000001395.1	GCF_000001395.1	ALT_REF_LOCI_9
+## GCA_000006015.1	GCF_000006015.1	non-nuclear
+#
+# Ordered by chromosome/plasmid; the chromosomes/plasmids are followed by
+# unlocalized scaffolds.
+# Unplaced scaffolds are listed at the end.
+# RefSeq is equal or derived from GenBank object.
+#
+# Sequence-Name	Sequence-Role	Assigned-Molecule	Assigned-Molecule-Location/Type	GenBank-Accn	Relationship	RefSeq-Accn	Assembly-Unit	Sequence-Length	UCSC-style-name
+17	assembled-molecule	17	Chromosome	CM000679.1	=	NC_000017.10	Primary Assembly	81195210	chr17
+HSCHR7_RANDOM_CTG1	unlocalized-scaffold	7	Chromosome	GL000195.1	=	NT_113901.1	Primary Assembly	182896	chr7_gl000195_random
+HSCHRUN_RANDOM_CTG3	unplaced-scaffold	na	na	GL000213.1	=	NT_167208.1	Primary Assembly	164239	chrUn_gl000213
+HSCHRUN_RANDOM_CTG11	unplaced-scaffold	na	na	GL000220.1	=	NT_167214.1	Primary Assembly	161802	chrUn_gl000220
+HSCHRUN_RANDOM_CTG21	unplaced-scaffold	na	na	GL000228.1	=	NT_167222.1	Primary Assembly	129120	chrUn_gl000228
+HG999_1_PATCH	fix-patch	1	Chromosome	GL383516.1	=	NW_003315903.1	PATCHES	49316	na
+MT	assembled-molecule	MT	Mitochondrion	J01415.2	=	NC_012920.1	non-nuclear	16569	chrM

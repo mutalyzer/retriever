@@ -4,6 +4,7 @@ from pathlib import Path
 from mutalyzer_retriever.sources.ncbi_assemblies import (
     _merge,
     get_annotation_models,
+    get_sequences_index,
     load_metadata,
 )
 
@@ -88,3 +89,16 @@ def test_merge_keeps_the_most_recent_copy_first():
         _merge(newer, model)
         model = newer
     assert [t["id"] for t in model["features"][0]["features"]] == ["NM_2.1", "NM_1.2", "NM_1.1"]
+
+
+def test_sequences_index():
+    # GRCh38: an alt locus and a fix patch in PRAME_REGION_1, the MUCIN_REGION_1 patch updated in
+    # p14 (NW_015148966.1 -> .2), and KI270721.1 without a RefSeq accession in p14 (NT_187376.1 before).
+    metadata = load_metadata(
+        str(Path(__file__).parent.joinpath("data/annotation_releases/")), gff3=False
+    )
+    indices = get_sequences_index(metadata)
+    assert sorted(indices) == ["GRCh37", "GRCh38"]
+    for assembly_id, index in indices.items():
+        p = Path(__file__).parent / "data" / f"{assembly_id}.sequences.json"
+        assert index == json.load(p.open())

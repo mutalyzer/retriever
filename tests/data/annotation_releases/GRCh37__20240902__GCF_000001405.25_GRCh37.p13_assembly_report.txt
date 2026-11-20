@@ -1,0 +1,43 @@
+# Assembly name:  GRCh37.p13
+# Description:    Genome Reference Consortium Human Build 37 patch release 13 (GRCh37.p13)
+# Organism name:  Homo sapiens (human)
+# Taxid:          9606
+# BioProject:     PRJNA31257
+# Submitter:      Genome Reference Consortium
+# Date:           2013-06-28
+# Synonyms:       hg19	
+# Assembly type:  haploid-with-alt-loci
+# Release type:   patch
+# Assembly level: Chromosome
+# Genome representation: full
+# GenBank assembly accession: GCA_000001405.14
+# RefSeq assembly accession: GCF_000001405.25
+# RefSeq assembly and GenBank assemblies identical: yes
+#
+## Assembly-Unit names:
+## Primary Assembly
+## PATCHES
+## ALT_REF_LOCI_1
+## ALT_REF_LOCI_2
+## ALT_REF_LOCI_3
+## ALT_REF_LOCI_4
+## ALT_REF_LOCI_5
+## ALT_REF_LOCI_6
+## ALT_REF_LOCI_7
+## ALT_REF_LOCI_8
+## ALT_REF_LOCI_9
+## non-nuclear
+#
+# Ordered by chromosome/plasmid; the chromosomes/plasmids are followed by
+# unlocalized scaffolds.
+# Unplaced scaffolds are listed at the end.
+# RefSeq is equal or derived from GenBank object.
+#
+# Sequence-Name	Sequence-Role	Assigned-Molecule	Assigned-Molecule-Location/Type	GenBank-Accn	Relationship	RefSeq-Accn	Assembly-Unit	Sequence-Length	UCSC-style-name
+17	assembled-molecule	17	Chromosome	CM000679.1	=	NC_000017.10	Primary Assembly	81195210	chr17
+HSCHR7_RANDOM_CTG1	unlocalized-scaffold	7	Chromosome	GL000195.1	=	NT_113901.1	Primary Assembly	182896	chr7_gl000195_random
+HSCHRUN_RANDOM_CTG3	unplaced-scaffold	na	na	GL000213.1	=	NT_167208.1	Primary Assembly	164239	chrUn_gl000213
+HSCHRUN_RANDOM_CTG11	unplaced-scaffold	na	na	GL000220.1	=	NT_167214.1	Primary Assembly	161802	chrUn_gl000220
+HSCHRUN_RANDOM_CTG21	unplaced-scaffold	na	na	GL000228.1	=	NT_167222.1	Primary Assembly	129120	chrUn_gl000228
+HG999_1_PATCH	fix-patch	1	Chromosome	GL383516.1	=	NW_003315903.1	PATCHES	49316	na
+MT	assembled-molecule	MT	Mitochondrion	J01415.2	=	NC_012920.1	non-nuclear	16569	chrM

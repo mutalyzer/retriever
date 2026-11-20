@@ -1,0 +1,195 @@
+{
+  "assembly_id": "GRCh38",
+  "releases": {
+    "20190607": "GRCh38.p13",
+    "20211119": "GRCh38.p13",
+    "20250801": "GRCh38.p14"
+  },
+  "sequences": {
+    "NC_000017.11": {
+      "name": "17",
+      "role": "assembled-molecule",
+      "chromosome": "17",
+      "unit": "Primary Assembly",
+      "genbank": "CM000679.2",
+      "ucsc": "chr17",
+      "length": 83257441,
+      "releases": [
+        "20190607",
+        "20211119",
+        "20250801"
+      ]
+    },
+    "NT_187366.1": {
+      "name": "HSCHR1_CTG6_UNLOCALIZED",
+      "role": "unlocalized-scaffold",
+      "chromosome": "1",
+      "unit": "Primary Assembly",
+      "genbank": "KI270711.1",
+      "ucsc": "chr1_KI270711v1_random",
+      "length": 42210,
+      "releases": [
+        "20190607",
+        "20211119",
+        "20250801"
+      ]
+    },
+    "NT_187376.1": {
+      "name": "HSCHR11_CTG1_UNLOCALIZED",
+      "role": "unlocalized-scaffold",
+      "chromosome": "11",
+      "unit": "Primary Assembly",
+      "genbank": "KI270721.1",
+      "ucsc": "chr11_KI270721v1_random",
+      "length": 100316,
+      "releases": [
+        "20190607",
+        "20211119"
+      ]
+    },
+    "NT_113901.1": {
+      "name": "HSCHRUN_RANDOM_CTG1",
+      "role": "unplaced-scaffold",
+      "unit": "Primary Assembly",
+      "genbank": "GL000195.1",
+      "ucsc": "chrUn_GL000195v1",
+      "length": 182896,
+      "releases": [
+        "20190607",
+        "20211119",
+        "20250801"
+      ]
+    },
+    "NT_167208.1": {
+      "name": "HSCHRUN_RANDOM_CTG2",
+      "role": "unplaced-scaffold",
+      "unit": "Primary Assembly",
+      "genbank": "GL000213.1",
+      "ucsc": "chrUn_GL000213v1",
+      "length": 164239,
+      "releases": [
+        "20190607",
+        "20211119",
+        "20250801"
+      ]
+    },
+    "NT_167214.1": {
+      "name": "HSCHRUN_RANDOM_CTG11",
+      "role": "unplaced-scaffold",
+      "unit": "Primary Assembly",
+      "genbank": "GL000220.1",
+      "ucsc": "chrUn_GL000220v1",
+      "length": 161802,
+      "releases": [
+        "20190607",
+        "20211119",
+        "20250801"
+      ]
+    },
+    "NW_012132914.1": {
+      "name": "HG1342_HG2282_PATCH",
+      "role": "fix-patch",
+      "chromosome": "1",
+      "unit": "PATCHES",
+      "genbank": "KQ031383.1",
+      "ucsc": "chr1_KQ031383v1_fix",
+      "length": 467143,
+      "region": {
+        "name": "PRAME_REGION_1",
+        "chromosome": "1",
+        "start": 12818488,
+        "end": 13312803
+      },
+      "releases": [
+        "20190607",
+        "20211119",
+        "20250801"
+      ]
+    },
+    "NW_015148966.1": {
+      "name": "HG107_PATCH",
+      "role": "fix-patch",
+      "chromosome": "11",
+      "unit": "PATCHES",
+      "genbank": "KQ759759.1",
+      "ucsc": "chr11_KQ759759v1_fix",
+      "length": 196940,
+      "region": {
+        "name": "MUCIN_REGION_1",
+        "chromosome": "11",
+        "start": 937258,
+        "end": 1207515
+      },
+      "releases": [
+        "20190607",
+        "20211119"
+      ]
+    },
+    "NT_187517.1": {
+      "name": "HSCHR1_2_CTG3",
+      "role": "alt-scaffold",
+      "chromosome": "1",
+      "unit": "ALT_REF_LOCI_1",
+      "genbank": "KI270766.1",
+      "ucsc": "chr1_KI270766v1_alt",
+      "length": 256271,
+      "region": {
+        "name": "PRAME_REGION_1",
+        "chromosome": "1",
+        "start": 12818488,
+        "end": 13312803
+      },
+      "releases": [
+        "20190607",
+        "20211119",
+        "20250801"
+      ]
+    },
+    "NC_012920.1": {
+      "name": "MT",
+      "role": "assembled-molecule",
+      "chromosome": "MT",
+      "unit": "non-nuclear",
+      "genbank": "J01415.2",
+      "ucsc": "chrM",
+      "length": 16569,
+      "releases": [
+        "20190607",
+        "20211119",
+        "20250801"
+      ]
+    },
+    "KI270721.1": {
+      "name": "HSCHR11_CTG1_UNLOCALIZED",
+      "role": "unlocalized-scaffold",
+      "chromosome": "11",
+      "unit": "Primary Assembly",
+      "genbank": "KI270721.1",
+      "ucsc": "chr11_KI270721v1_random",
+      "length": 100316,
+      "releases": [
+        "20250801"
+      ]
+    },
+    "NW_015148966.2": {
+      "name": "HG107_HG2565_PATCH",
+      "role": "fix-patch",
+      "chromosome": "11",
+      "unit": "PATCHES",
+      "genbank": "KQ759759.2",
+      "ucsc": "chr11_KQ759759v2_fix",
+      "length": 204999,
+      "region": {
+        "name": "MUCIN_REGION_1",
+        "chromosome": "11",
+        "start": 937258,
+        "end": 1207515
+      },
+      "releases": [
+        "20250801"
+      ]
+    }
+  },
+  "taxon": "9606",
+  "organism": "Homo sapiens (human)"
+}

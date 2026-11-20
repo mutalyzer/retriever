@@ -1,0 +1,73 @@
+# Assembly name:  GRCh38.p14
+# Description:    Genome Reference Consortium Human Build 38 patch release 14 (GRCh38.p14)
+# Organism name:  Homo sapiens (human)
+# Taxid:          9606
+# BioProject:     PRJNA31257
+# Submitter:      Genome Reference Consortium
+# Date:           2022-02-03
+# Synonyms:       hg38	
+# Assembly type:  haploid-with-alt-loci
+# Release type:   patch
+# Assembly level: Chromosome
+# Genome representation: full
+# RefSeq category: Reference Genome
+# GenBank assembly accession: GCA_000001405.29
+# RefSeq assembly accession: GCF_000001405.40
+# RefSeq assembly and GenBank assemblies identical: no
+#
+## Assembly-Unit names:
+## Primary Assembly
+## PATCHES
+## ALT_REF_LOCI_1
+## ALT_REF_LOCI_2
+## ALT_REF_LOCI_3
+## ALT_REF_LOCI_4
+## ALT_REF_LOCI_5
+## ALT_REF_LOCI_6
+## ALT_REF_LOCI_7
+## ALT_REF_LOCI_8
+## ALT_REF_LOCI_9
+## ALT_REF_LOCI_10
+## ALT_REF_LOCI_11
+## ALT_REF_LOCI_12
+## ALT_REF_LOCI_13
+## ALT_REF_LOCI_14
+## ALT_REF_LOCI_15
+## ALT_REF_LOCI_16
+## ALT_REF_LOCI_17
+## ALT_REF_LOCI_18
+## ALT_REF_LOCI_19
+## ALT_REF_LOCI_20
+## ALT_REF_LOCI_21
+## ALT_REF_LOCI_22
+## ALT_REF_LOCI_23
+## ALT_REF_LOCI_24
+## ALT_REF_LOCI_25
+## ALT_REF_LOCI_26
+## ALT_REF_LOCI_27
+## ALT_REF_LOCI_28
+## ALT_REF_LOCI_29
+## ALT_REF_LOCI_30
+## ALT_REF_LOCI_31
+## ALT_REF_LOCI_32
+## ALT_REF_LOCI_33
+## ALT_REF_LOCI_34
+## ALT_REF_LOCI_35
+## non-nuclear
+#
+# Ordered by chromosome/plasmid; the chromosomes/plasmids are followed by
+# unlocalized scaffolds.
+# Unplaced scaffolds are listed at the end.
+# RefSeq is equal or derived from GenBank object.
+#
+# Sequence-Name	Sequence-Role	Assigned-Molecule	Assigned-Molecule-Location/Type	GenBank-Accn	Relationship	RefSeq-Accn	Assembly-Unit	Sequence-Length	UCSC-style-name
+17	assembled-molecule	17	Chromosome	CM000679.2	=	NC_000017.11	Primary Assembly	83257441	chr17
+HSCHR1_CTG6_UNLOCALIZED	unlocalized-scaffold	1	Chromosome	KI270711.1	=	NT_187366.1	Primary Assembly	42210	chr1_KI270711v1_random
+HSCHR11_CTG1_UNLOCALIZED	unlocalized-scaffold	11	Chromosome	KI270721.1	<>	na	Primary Assembly	100316	chr11_KI270721v1_random
+HSCHRUN_RANDOM_CTG1	unplaced-scaffold	na	na	GL000195.1	=	NT_113901.1	Primary Assembly	182896	chrUn_GL000195v1
+HSCHRUN_RANDOM_CTG2	unplaced-scaffold	na	na	GL000213.1	=	NT_167208.1	Primary Assembly	164239	chrUn_GL000213v1
+HSCHRUN_RANDOM_CTG11	unplaced-scaffold	na	na	GL000220.1	=	NT_167214.1	Primary Assembly	161802	chrUn_GL000220v1
+HG1342_HG2282_PATCH	fix-patch	1	Chromosome	KQ031383.1	=	NW_012132914.1	PATCHES	467143	chr1_KQ031383v1_fix
+HG107_HG2565_PATCH	fix-patch	11	Chromosome	KQ759759.2	=	NW_015148966.2	PATCHES	204999	chr11_KQ759759v2_fix
+HSCHR1_2_CTG3	alt-scaffold	1	Chromosome	KI270766.1	=	NT_187517.1	ALT_REF_LOCI_1	256271	chr1_KI270766v1_alt
+MT	assembled-molecule	MT	Mitochondrion	J01415.2	=	NC_012920.1	non-nuclear	16569	chrM

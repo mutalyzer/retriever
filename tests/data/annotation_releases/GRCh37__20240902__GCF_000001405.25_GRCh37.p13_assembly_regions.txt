@@ -1,0 +1,33 @@
+# Region Report
+# Assembly name:  GRCh37.p13
+# Description:    Genome Reference Consortium Human Build 37 patch release 13 (GRCh37.p13)
+# Organism name:  Homo sapiens (human)
+# Taxid:          9606
+# BioProject:     PRJNA31257
+# Submitter:      Genome Reference Consortium
+# Date:           2013-06-28
+# Synonyms:       hg19	
+# Assembly type:  haploid-with-alt-loci
+# Release type:   patch
+# Assembly level: Chromosome
+# Genome representation: full
+# GenBank assembly accession: GCA_000001405.14
+# RefSeq assembly accession: GCF_000001405.25
+# RefSeq assembly and GenBank assemblies identical: yes
+#
+## Assembly-Unit names:
+## Primary Assembly
+## PATCHES
+## ALT_REF_LOCI_1
+## ALT_REF_LOCI_2
+## ALT_REF_LOCI_3
+## ALT_REF_LOCI_4
+## ALT_REF_LOCI_5
+## ALT_REF_LOCI_6
+## ALT_REF_LOCI_7
+## ALT_REF_LOCI_8
+## ALT_REF_LOCI_9
+## non-nuclear
+#
+# Region-Name	Chromosome	Chromosome-Start	Chromosome-Stop	Scaffold-Role	Scaffold-GenBank-Accn	Scaffold-RefSeq-Accn	Assembly-Unit
+REGION1	1	248865779	249098883	fix-patch	GL383516.1	NW_003315903.1	PATCHES

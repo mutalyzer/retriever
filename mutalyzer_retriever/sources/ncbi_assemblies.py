@@ -12,6 +12,9 @@ from ..parsers import gff3
 from ..util import get_range
 from .ncbi import fetch
 
+# Release files describing the sequences of an assembly (names, roles, alt loci and patch regions).
+ASSEMBLY_FILES = ("assembly_report", "assembly_regions")
+
 
 def _overlap(feature_1, feature_2):
     start_1, end_1 = get_range(feature_1)
@@ -358,6 +361,12 @@ def download_annotation_releases(urls, assembly_id_start=None):
                 "xml": response_xml,
                 "gff3": response_gff3,
             }
+            # The assembly report and regions files are next to the GFF3, with the same prefix.
+            for kind in ASSEMBLY_FILES:
+                url = url_gff3.replace("_genomic.gff.gz", f"_{kind}.txt")
+                print(f"   - downloading {kind}: {url}")
+                metadata[assembly_id][freeze_date_id][f"file_name_{kind}"] = _file_name(url)
+                metadata[assembly_id][freeze_date_id][kind] = download_ncbi_releases_file(url)
     return metadata
 
 
@@ -377,6 +386,11 @@ def write_annotations_releases(metadata, directory="./ncbi_annotation_releases")
             print(f" - writing gff3: {path_gff3}")
             with open(path_gff3, "wb") as gff3_file:
                 gff3_file.write(file_data["gff3"])
+            for kind in ASSEMBLY_FILES:
+                file_name = file_data[f"file_name_{kind}"]
+                path = Path(directory) / f"{assembly_id}__{freeze_date_id}__{file_name}"
+                print(f" - writing {kind}: {path}")
+                path.write_bytes(file_data[kind])
 
 
 def get_annotation_models(metadata, ref_id_start=None):
@@ -477,7 +491,7 @@ def annotations_summary(models_directory, ref_id_start=None):
                 summary["genes"] += len(model["features"])
                 for gene in model["features"]:
                     if gene.get("features"):
-                        summary["transcripts"] += len(gene)
+                        summary["transcripts"] += len(gene["features"])
                         for transcript in gene["features"]:
                             if transcript.get("qualifiers") and transcript[
                                 "qualifiers"
@@ -500,14 +514,14 @@ def annotations_summary(models_directory, ref_id_start=None):
         )
         print(f"{'-' * len(header)}\n{total}\n")
 
-    glob = "*"
+    glob = "*.annotations"
     if ref_id_start is not None:
         glob = f"{ref_id_start}{glob}"
 
     _per_model()
 
 
-def load_metadata(directory="./ncbi_annotation_releases", assembly_id_start=None):
+def load_metadata(directory="./ncbi_annotation_releases", assembly_id_start=None, gff3=True):
     print("\nLoading annotation releases:")
     metadata = {}
     for path_file in Path(directory).iterdir():
@@ -522,7 +536,7 @@ def load_metadata(directory="./ncbi_annotation_releases", assembly_id_start=None
             if freeze_date not in metadata[assembly]:
                 metadata[assembly][freeze_date] = {}
             print(f"  - date: {freeze_date}")
-            if file_path.endswith("gz"):
+            if file_path.endswith("gz") and gff3:
                 print(f"   - load gff: {file_name}")
                 metadata[assembly][freeze_date]["file_name_gff3"] = file_name.split("__")[-1]
                 with open(path_file, "rb") as gff_file:
@@ -532,7 +546,104 @@ def load_metadata(directory="./ncbi_annotation_releases", assembly_id_start=None
                 metadata[assembly][freeze_date]["file_name_xml"] = file_name.split("__")[-1]
                 with open(path_file, "rb") as xml_file:
                     metadata[assembly][freeze_date]["xml"] = xml_file.read()
+            for kind in ASSEMBLY_FILES:
+                if file_path.endswith(f"_{kind}.txt"):
+                    print(f"   - load {kind}: {file_name}")
+                    metadata[assembly][freeze_date][f"file_name_{kind}"] = file_path
+                    metadata[assembly][freeze_date][kind] = path_file.read_bytes()
     return metadata
+
+
+def _report_rows(content):
+    """Rows of an assembly report or regions file, keyed by the column names (the last '#' line)."""
+    lines = content.decode().splitlines()
+    header = [line for line in lines if line.startswith("#")][-1]
+    columns = header.lstrip("#").strip().split("\t")
+    return [dict(zip(columns, line.split("\t"))) for line in lines if line and not line.startswith("#")]
+
+
+def _report_header(content, key):
+    """A header value of an assembly report, e.g. 'Taxid' in '# Taxid:          9606'."""
+    for line in content.decode().splitlines():
+        if line.startswith(f"# {key}:"):
+            return line.split(":", 1)[1].strip()
+
+
+def _accession(refseq, genbank):
+    """The RefSeq accession, or the GenBank one when there is no RefSeq (e.g., the T2T MT)."""
+    return refseq if refseq != "na" else genbank
+
+
+def get_sequences_index(metadata):
+    """
+    Per assembly, its sequences as listed in the assembly report and regions files of the
+    releases: names, role, chromosome, assembly unit and the region of the alt loci and patches.
+    For each accession, keep the attributes from the newest release that lists it and record
+    every release in which it appears.
+
+    :param metadata: Releases as given by `load_metadata` or `download_annotation_releases`.
+    :return: Dictionary with the index per assembly id.
+    """
+    indices = {}
+    for assembly_id, releases in metadata.items():
+        index = {"assembly_id": assembly_id, "releases": {}, "sequences": {}}
+        for freeze_date_id in sorted(releases):
+            release = releases[freeze_date_id]
+            if "assembly_report" not in release:
+                # Older downloads contain only the GFF3 and XML files.
+                print(f" - no assembly report for {assembly_id} {freeze_date_id}, release not indexed")
+                continue
+            index["taxon"] = _report_header(release["assembly_report"], "Taxid")
+            index["organism"] = _report_header(release["assembly_report"], "Organism name")
+            # The patch level, e.g., GRCh38.p13, explains sequences added or replaced between releases.
+            index["releases"][freeze_date_id] = _report_header(release["assembly_report"], "Assembly name")
+            regions = {}
+            if "assembly_regions" in release:
+                for r in _report_rows(release["assembly_regions"]):
+                    accession = _accession(r["Scaffold-RefSeq-Accn"], r["Scaffold-GenBank-Accn"])
+                    if accession == "na":
+                        continue  # e.g., the pseudoautosomal regions (PAR#1, PAR#2), with no scaffold
+                    regions[accession] = {
+                        "name": r["Region-Name"],
+                        "chromosome": r["Chromosome"],
+                        "start": int(r["Chromosome-Start"]),
+                        "end": int(r["Chromosome-Stop"]),
+                    }
+            for r in _report_rows(release["assembly_report"]):
+                accession = _accession(r["RefSeq-Accn"], r["GenBank-Accn"])
+                sequence = {
+                    k: v
+                    for k, v in {
+                        "name": r["Sequence-Name"],
+                        "role": r["Sequence-Role"],
+                        "chromosome": r["Assigned-Molecule"],
+                        "unit": r["Assembly-Unit"],
+                        "genbank": r["GenBank-Accn"],
+                        "ucsc": r["UCSC-style-name"],
+                        "length": int(r["Sequence-Length"]),
+                    }.items()
+                    if v != "na"
+                }
+                if accession in regions:
+                    sequence["region"] = regions[accession]
+                previous = index["sequences"].get(accession, {}).get("releases", [])
+                sequence["releases"] = previous + [freeze_date_id]
+                index["sequences"][accession] = sequence
+        if index["sequences"]:
+            indices[assembly_id] = index
+        else:
+            print(f" - no index for {assembly_id}: none of its releases has an assembly report")
+    return indices
+
+
+def write_sequences_index(metadata, directory_output):
+    """Write the sequences index of each assembly as `<assembly_id>.sequences.json`."""
+    print("\nWriting the sequences index:")
+    Path(directory_output).mkdir(parents=True, exist_ok=True)
+    for assembly_id, index in get_sequences_index(metadata).items():
+        path = Path(directory_output) / f"{assembly_id}.sequences.json"
+        print(f" - writing: {path}")
+        path.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
 
 
 def retrieve_assemblies(
@@ -573,6 +684,8 @@ def retrieve_assemblies(
             print(f"  - writing: {file_path}.annotations")
             with open(f"{file_path}.annotations", "w", encoding="utf-8") as annotations_file:
                 annotations_file.write(json.dumps(r_model))
+
+    write_sequences_index(metadata, directory_output)
 
     if include_sequence:
         print("\nDownloading and writing the sequences:")

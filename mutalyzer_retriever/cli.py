@@ -10,7 +10,12 @@ from . import description, info
 from .configuration import DEFAULT_TIMEOUT
 from .related import get_cds_to_mrna, get_related
 from .retriever import retrieve_model, retrieve_model_from_file, retrieve_raw
-from .sources.ncbi_assemblies import annotations_summary, retrieve_assemblies
+from .sources.ncbi_assemblies import (
+    annotations_summary,
+    load_metadata,
+    retrieve_assemblies,
+    write_sequences_index,
+)
 
 
 def _args_parser():
@@ -131,6 +136,20 @@ def _args_parser():
         "--include_sequence", help="download also the sequence", action="store_true"
     )
 
+    parser_ncbi_assemblies_index = subparsers.add_parser(
+        "ncbi_assemblies_index",
+        help="write the sequences index of the (downloaded) NCBI assembly releases",
+    )
+    parser_ncbi_assemblies_index.add_argument(
+        "--input", default="./ncbi_annotation_releases", help="input (downloaded) directory path"
+    )
+    parser_ncbi_assemblies_index.add_argument(
+        "--output", default="./ncbi_annotation_models", help="output (models) directory path"
+    )
+    parser_ncbi_assemblies_index.add_argument(
+        "--assembly_id_start", help="assembly id should start with"
+    )
+
     parser_assemblies_summary = subparsers.add_parser(
         "summary", help="gather references summary"
     )
@@ -225,6 +244,10 @@ def _assemblies_summary(args):
     annotations_summary(args.directory, args.ref_id_start)
 
 
+def _ncbi_assemblies_index(args):
+    write_sequences_index(load_metadata(args.input, args.assembly_id_start, gff3=False), args.output)
+
+
 def _endpoint(args):
     if args.command == "from_file":
         return _from_file
@@ -232,6 +255,8 @@ def _endpoint(args):
         return _retrieve_assemblies
     if args.command == "summary":
         return _assemblies_summary
+    if args.command == "ncbi_assemblies_index":
+        return _ncbi_assemblies_index
     if args.parse:
         return _retrieve_model
     if args.related:

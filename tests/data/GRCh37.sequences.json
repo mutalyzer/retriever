@@ -1,0 +1,112 @@
+{
+  "assembly_id": "GRCh37",
+  "releases": {
+    "20190906": "GRCh37.p13",
+    "20220307": "GRCh37.p13",
+    "20240902": "GRCh37.p13"
+  },
+  "sequences": {
+    "NC_000017.10": {
+      "name": "17",
+      "role": "assembled-molecule",
+      "chromosome": "17",
+      "unit": "Primary Assembly",
+      "genbank": "CM000679.1",
+      "ucsc": "chr17",
+      "length": 81195210,
+      "releases": [
+        "20190906",
+        "20220307",
+        "20240902"
+      ]
+    },
+    "NT_113901.1": {
+      "name": "HSCHR7_RANDOM_CTG1",
+      "role": "unlocalized-scaffold",
+      "chromosome": "7",
+      "unit": "Primary Assembly",
+      "genbank": "GL000195.1",
+      "ucsc": "chr7_gl000195_random",
+      "length": 182896,
+      "releases": [
+        "20190906",
+        "20220307",
+        "20240902"
+      ]
+    },
+    "NT_167208.1": {
+      "name": "HSCHRUN_RANDOM_CTG3",
+      "role": "unplaced-scaffold",
+      "unit": "Primary Assembly",
+      "genbank": "GL000213.1",
+      "ucsc": "chrUn_gl000213",
+      "length": 164239,
+      "releases": [
+        "20190906",
+        "20220307",
+        "20240902"
+      ]
+    },
+    "NT_167214.1": {
+      "name": "HSCHRUN_RANDOM_CTG11",
+      "role": "unplaced-scaffold",
+      "unit": "Primary Assembly",
+      "genbank": "GL000220.1",
+      "ucsc": "chrUn_gl000220",
+      "length": 161802,
+      "releases": [
+        "20190906",
+        "20220307",
+        "20240902"
+      ]
+    },
+    "NT_167222.1": {
+      "name": "HSCHRUN_RANDOM_CTG21",
+      "role": "unplaced-scaffold",
+      "unit": "Primary Assembly",
+      "genbank": "GL000228.1",
+      "ucsc": "chrUn_gl000228",
+      "length": 129120,
+      "releases": [
+        "20190906",
+        "20220307",
+        "20240902"
+      ]
+    },
+    "NW_003315903.1": {
+      "name": "HG999_1_PATCH",
+      "role": "fix-patch",
+      "chromosome": "1",
+      "unit": "PATCHES",
+      "genbank": "GL383516.1",
+      "length": 49316,
+      "region": {
+        "name": "REGION1",
+        "chromosome": "1",
+        "start": 248865779,
+        "end": 249098883
+      },
+      "releases": [
+        "20190906",
+        "20220307",
+        "20240902"
+      ]
+    },
+    "NC_012920.1": {
+      "name": "MT",
+      "role": "assembled-molecule",
+      "chromosome": "MT",
+      "unit": "non-nuclear",
+      "genbank": "J01415.2",
+      "ucsc": "chrM",
+      "length": 16569,
+      "releases": [
+        "20190906",
+        "20220307",
+        "20240902"
+      ]
+    }
+  },
+  "taxon": "9606",
+  "organism": "Homo sapiens (human)"
+}
