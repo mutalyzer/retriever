@@ -120,6 +120,9 @@ def _args_parser():
         "--output", default="./ncbi_annotation_models", help="output (models) directory path"
     )
     parser_ncbi_assemblies.add_argument(
+        "--index_output", default="./ncbi_assembly_index", help="output (sequences index) directory path"
+    )
+    parser_ncbi_assemblies.add_argument(
         "--downloaded", help="already downloaded", action="store_true"
     )
     parser_ncbi_assemblies.add_argument(
@@ -144,7 +147,7 @@ def _args_parser():
         "--input", default="./ncbi_annotation_releases", help="input (downloaded) directory path"
     )
     parser_ncbi_assemblies_index.add_argument(
-        "--output", default="./ncbi_annotation_models", help="output (models) directory path"
+        "--output", default="./ncbi_assembly_index", help="output (sequences index) directory path"
     )
     parser_ncbi_assemblies_index.add_argument(
         "--assembly_id_start", help="assembly id should start with"
@@ -193,6 +196,7 @@ def _retrieve_assemblies(args):
     retrieve_assemblies(
         directory_input=args.input,
         directory_output=args.output,
+        directory_index=args.index_output,
         assembly_id_start=args.assembly_id_start,
         ref_id_start=args.ref_id_start,
         downloaded=args.downloaded,

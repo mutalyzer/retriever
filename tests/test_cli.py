@@ -120,7 +120,7 @@ def test_from_file_indent():
     assert _endpoint(args) == _from_file
 
 
-def ncbi_assemblies():
+def test_ncbi_assemblies():
     command = "ncbi_assemblies --input downloads --output models"
     args = parse_args(command.split())
 
@@ -149,6 +149,7 @@ def test_ncbi_assemblies_downloaded():
     assert args.downloaded is True
     assert args.input == "downloads"
     assert args.output == "models"
+    assert args.index_output == "./ncbi_assembly_index"
 
     assert args.id is None
     assert args.indent is None

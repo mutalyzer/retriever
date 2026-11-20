@@ -636,12 +636,12 @@ def get_sequences_index(metadata):
     return indices
 
 
-def write_sequences_index(metadata, directory_output):
+def write_sequences_index(metadata, directory_index):
     """Write the sequences index of each assembly as `<assembly_id>.sequences.json`."""
     print("\nWriting the sequences index:")
-    Path(directory_output).mkdir(parents=True, exist_ok=True)
+    Path(directory_index).mkdir(parents=True, exist_ok=True)
     for assembly_id, index in get_sequences_index(metadata).items():
-        path = Path(directory_output) / f"{assembly_id}.sequences.json"
+        path = Path(directory_index) / f"{assembly_id}.sequences.json"
         print(f" - writing: {path}")
         path.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
 
@@ -649,6 +649,7 @@ def write_sequences_index(metadata, directory_output):
 def retrieve_assemblies(
     directory_input="./ncbi_annotation_releases",
     directory_output="./ncbi_annotation_models",
+    directory_index="./ncbi_assembly_index",
     assembly_id_start=None,
     ref_id_start=None,
     downloaded=False,
@@ -660,6 +661,7 @@ def retrieve_assemblies(
 
     :param directory_input: Where to write the release files.
     :param directory_output: Where to write the annotation (and sequence) files.
+    :param directory_index: Where to write the sequences index of each assembly.
     :param assembly_id_start: Restrict only to certain assemblies.
     :param ref_id_start: Restrict only to certain reference ids.
     :param downloaded: The release files are already downloaded in the directory_input.
@@ -685,7 +687,7 @@ def retrieve_assemblies(
             with open(f"{file_path}.annotations", "w", encoding="utf-8") as annotations_file:
                 annotations_file.write(json.dumps(r_model))
 
-    write_sequences_index(metadata, directory_output)
+    write_sequences_index(metadata, directory_index)
 
     if include_sequence:
         print("\nDownloading and writing the sequences:")
