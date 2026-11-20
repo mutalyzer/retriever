@@ -8,6 +8,7 @@ from pathlib import Path
 import requests
 
 from ..parser import parse
+from ..parsers import gff3
 from ..util import get_range
 from .ncbi import fetch
 
@@ -142,7 +143,7 @@ def _merge(new, old):
 
 
 def _common_url():
-    return "https://ftp.ncbi.nlm.nih.gov/genomes/refseq/vertebrate_mammalian/Homo_sapiens/annotation_releases/"
+    return "https://ftp.ncbi.nlm.nih.gov/genomes/all/annotation_releases/9606/"
 
 
 def _annotations_urls():
@@ -263,6 +264,12 @@ def _annotations_urls():
                 common
                 + "GCF_000001405.40-RS_2025_08/GCF_000001405.40-RS_2025_08_annotation_report.xml",
             ],
+            [
+                common
+                + "GCF_000001405.40-RS_2026_11/GCF_000001405.40_GRCh38.p14_genomic.gff.gz",
+                common
+                + "GCF_000001405.40-RS_2026_11/GCF_000001405.40-RS_2026_11_annotation_report.xml",
+            ],
         ],
         "T2T-CHM13v2": [
             [
@@ -288,6 +295,12 @@ def _annotations_urls():
                 + "GCF_009914755.1-RS_2025_08/GCF_009914755.1_T2T-CHM13v2.0_genomic.gff.gz",
                 common
                 + "GCF_009914755.1-RS_2025_08/GCF_009914755.1-RS_2025_08_annotation_report.xml",
+            ],
+            [
+                common
+                + "GCF_009914755.1-RS_2026_11/GCF_009914755.1_T2T-CHM13v2.0_genomic.gff.gz",
+                common
+                + "GCF_009914755.1-RS_2026_11/GCF_009914755.1-RS_2026_11_annotation_report.xml",
             ],
         ],
     }
@@ -428,7 +441,7 @@ def _finalize_current_model(ref_id, content, models, assembly_details, ref_id_st
         return
 
     print(f"   - parsing reference id: {ref_id}")
-    current_model = parse(content, "gff3")
+    current_model = gff3.parse(content, sequence_mismatch=True)
     current_model["qualifiers"]["annotations"] = assembly_details
 
     if ref_id in models:

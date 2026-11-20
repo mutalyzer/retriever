@@ -72,7 +72,9 @@
           },
           "id": "NR_146655.1",
           "qualifiers": {
-            "biotype": "lnc_RNA"
+            "biotype": "lnc_RNA",
+            "sequence_mismatch": true,
+            "sequence_mismatch_details": "The RefSeq transcript aligns at 10% coverage compared to this genomic sequence"
           },
           "features": [
             {
@@ -157,7 +159,9 @@
           },
           "id": "NR_146656.1",
           "qualifiers": {
-            "biotype": "lnc_RNA"
+            "biotype": "lnc_RNA",
+            "sequence_mismatch": true,
+            "sequence_mismatch_details": "The RefSeq transcript aligns at 12% coverage compared to this genomic sequence"
           },
           "features": [
             {
@@ -258,7 +262,9 @@
           },
           "id": "NR_146657.1",
           "qualifiers": {
-            "biotype": "lnc_RNA"
+            "biotype": "lnc_RNA",
+            "sequence_mismatch": true,
+            "sequence_mismatch_details": "The RefSeq transcript aligns at 7% coverage compared to this genomic sequence"
           },
           "features": [
             {

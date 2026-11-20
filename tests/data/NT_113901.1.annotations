@@ -74,7 +74,9 @@
           },
           "id": "NR_170984.1",
           "qualifiers": {
-            "biotype": "lnc_RNA"
+            "biotype": "lnc_RNA",
+            "sequence_mismatch": true,
+            "sequence_mismatch_details": "The RefSeq transcript has 12 substitutions compared to this genomic sequence"
           },
           "features": [
             {
@@ -190,7 +192,9 @@
           },
           "id": "NR_188603.1",
           "qualifiers": {
-            "biotype": "lnc_RNA"
+            "biotype": "lnc_RNA",
+            "sequence_mismatch": true,
+            "sequence_mismatch_details": "The RefSeq transcript has 14 substitutions, 1 non-frameshifting indel compared to this genomic sequence"
           },
           "features": [
             {
@@ -291,7 +295,9 @@
           },
           "id": "NR_188606.1",
           "qualifiers": {
-            "biotype": "lnc_RNA"
+            "biotype": "lnc_RNA",
+            "sequence_mismatch": true,
+            "sequence_mismatch_details": "The RefSeq transcript has 13 substitutions, 1 non-frameshifting indel compared to this genomic sequence"
           },
           "features": [
             {
@@ -376,7 +382,9 @@
           },
           "id": "NR_188604.1",
           "qualifiers": {
-            "biotype": "lnc_RNA"
+            "biotype": "lnc_RNA",
+            "sequence_mismatch": true,
+            "sequence_mismatch_details": "The RefSeq transcript has 14 substitutions, 1 non-frameshifting indel compared to this genomic sequence"
           },
           "features": [
             {
@@ -477,7 +485,9 @@
           },
           "id": "NR_188605.1",
           "qualifiers": {
-            "biotype": "lnc_RNA"
+            "biotype": "lnc_RNA",
+            "sequence_mismatch": true,
+            "sequence_mismatch_details": "The RefSeq transcript has 13 substitutions, 1 non-frameshifting indel compared to this genomic sequence"
           },
           "features": [
             {

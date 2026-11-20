@@ -115,10 +115,15 @@ QUALIFIERS = {
         "transl_table": "translation_table",
         "pseudo": "pseudo",
     },
+    # exception/Note: NCBI marks a placement that differs from the transcript record,
+    # e.g. "annotated by transcript or proteomic data" + "The RefSeq transcript has 2 substitutions".
+    # Turned into sequence_mismatch(_details) with parse(sequence_mismatch=True), else dropped.
     "mRNA": {
         "version": "version",
         "assembly_name": "assembly_name",
         "tag": "tag",
+        "exception": "exception",
+        "Note": "note",
     },
     "transcript": {
         "version": "version",
@@ -126,6 +131,8 @@ QUALIFIERS = {
         "tag": "tag",
         "biotype": "biotype",  # mostly for Ensembl
         "gbkey": "gbkey",  # mostly for NCBI
+        "exception": "exception",
+        "Note": "note",
     },
     # Biotype from Ensembl, e.g., Mt_tRNA, lncRNA, processed_transcript.
     **{
@@ -133,6 +140,8 @@ QUALIFIERS = {
             "version": "version",
             "assembly_name": "assembly_name",
             "biotype": "biotype",
+            "exception": "exception",
+            "Note": "note",
         }
         for t in NCRNA_TYPES
     },
@@ -635,6 +644,29 @@ def _set_mt_translation_table(features):
             _set_mt_translation_table(feature["features"])
 
 
+def _sequence_mismatch(features, keep):
+    """
+    Replace exception/note of the transcript features by sequence_mismatch and
+    sequence_mismatch_details (the note) if kept and the exception is a mismatch.
+    """
+    for feature in features:
+        qualifiers = feature.get("qualifiers", {})
+        if feature["type"] != "CDS":
+            exception = qualifiers.pop("exception", None)
+            note = qualifiers.pop("note", None)
+            if keep and exception in (
+                "annotated by transcript or proteomic data",
+                "unclassified transcription discrepancy",
+            ):
+                qualifiers["sequence_mismatch"] = True
+                if note:
+                    qualifiers["sequence_mismatch_details"] = note
+            if not qualifiers:
+                feature.pop("qualifiers", None)
+        if feature.get("features"):
+            _sequence_mismatch(feature["features"], keep)
+
+
 def _create_record_model(record, source=None):
     """
     Our model follows the gene-mRNA-CDS/exon and gene-ncRNA-exon conventions.
@@ -714,7 +746,7 @@ class GFF3ParseError(ValueError):
     """
 
 
-def parse(gff_content, source=None):
+def parse(gff_content, source=None, sequence_mismatch=False):
     gff_parser = GFFParser()
     try:
         gff = list(gff_parser.parse(io.StringIO(gff_content)))
@@ -723,7 +755,9 @@ def parse(gff_content, source=None):
 
     records = []
     for record in gff:
-        records.append(_create_record_model(record, source))
+        model = _create_record_model(record, source)
+        _sequence_mismatch(model.get("features", []), sequence_mismatch)
+        records.append(model)
     if len(records) >= 1:
         return records[0]
     # TODO: Decide what to do when there are multiple records.
