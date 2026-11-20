@@ -1,3 +1,9 @@
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from .configuration import settings
+
 T2T = {
     "1": "NC_060925.1",
     "2": "NC_060926.1",
@@ -96,6 +102,7 @@ GRCH37 = {
 ASSEMBLY_ALIASES = {
     "T2T-CHM": "T2T",
     "T2T-CHM13": "T2T",
+    "T2T-CHM13V2": "T2T",
     "T2T-CHM13V2.0": "T2T",
     "HS1": "T2T",
     "HG38": "GRCH38",
@@ -167,4 +174,44 @@ def get_assembly_chromosome_accession(r_id, s_id):
     if chr_number in ASSEMBLIES[assembly]:
         return ASSEMBLIES[assembly][chr_number]
 
+    return _chromosome_ids().get(assembly, {}).get(s_id.upper())
+
+
+@lru_cache
+def _chromosome_ids():
+    """
+    Like ASSEMBLIES, but from the sequences indices and also for the patches, alt loci and
+    scaffolds: per assembly, the names of its sequences (UCSC, GRC, GenBank, upper case) to their
+    accession, from the `*.sequences.json` files in the MUTALYZER_ASSEMBLY_INDEX_DIR setting (if present).
+    A name kept under two accessions (e.g., chr11_KI270721v1_random, NT_187376.1 in GRCh38.p13 and
+    KI270721.1 in p14) goes to the one in the newest release.
+    """
+    names = {}
+    if not settings.get("MUTALYZER_ASSEMBLY_INDEX_DIR"):
+        return names
+    for path in Path(settings["MUTALYZER_ASSEMBLY_INDEX_DIR"]).glob("*.sequences.json"):
+        index = json.loads(path.read_text(encoding="utf-8"))
+        assembly_names = names.setdefault(get_assembly_id(index["assembly_id"]), {})
+        for accession, sequence in sorted(
+            index["sequences"].items(), key=lambda item: max(item[1]["releases"])
+        ):
+            for key in ("ucsc", "name", "genbank"):
+                if sequence.get(key):
+                    assembly_names[sequence[key].upper()] = accession
+    return names
+
+
+def get_accession_from_name(name):
+    """
+    The accession of a sequence name (UCSC, GRC or GenBank) given without its assembly, if it
+    points to one accession in the indexed assemblies (e.g., chr1_KQ031383v1_fix). The stored
+    chromosome tables are counted as well, so chromosome names (chr1, 1, chrM) always need the
+    assembly, whichever indices are present.
+    """
+    name = name.upper()
+    chromosome = name[3:] if name.startswith("CHR") else name
+    accessions = {names[name] for names in _chromosome_ids().values() if name in names}
+    accessions |= {table[chromosome] for table in ASSEMBLIES.values() if chromosome in table}
+    if len(accessions) == 1:
+        return accessions.pop()
     return None
