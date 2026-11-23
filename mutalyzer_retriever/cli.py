@@ -138,6 +138,14 @@ def _args_parser():
     parser_ncbi_assemblies.add_argument(
         "--include_sequence", help="download also the sequence", action="store_true"
     )
+    parser_ncbi_assemblies.add_argument(
+        "--workers", type=int, default=1, help="number of processes building the models"
+    )
+    parser_ncbi_assemblies.add_argument(
+        "--skip_existing",
+        help="skip the references with a model (and sequence) already written",
+        action="store_true",
+    )
 
     parser_ncbi_assemblies_index = subparsers.add_parser(
         "ncbi_assemblies_index",
@@ -202,6 +210,8 @@ def _retrieve_assemblies(args):
         downloaded=args.downloaded,
         write_downloaded=args.write_downloaded,
         include_sequence=args.include_sequence,
+        workers=args.workers,
+        skip_existing=args.skip_existing,
     )
 
 

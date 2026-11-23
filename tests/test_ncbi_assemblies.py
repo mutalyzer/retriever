@@ -1,6 +1,9 @@
 import json
 from pathlib import Path
 
+import pytest
+
+from mutalyzer_retriever.sources import ncbi_assemblies
 from mutalyzer_retriever.sources.ncbi_assemblies import (
     _merge,
     _start_history,
@@ -9,6 +12,7 @@ from mutalyzer_retriever.sources.ncbi_assemblies import (
     load_metadata,
     merge_assemblies,
     retrieve_assemblies,
+    write_annotation_models,
 )
 
 from .commons import _get_content, patch_retriever, references
@@ -289,3 +293,56 @@ def test_merge_assemblies_same_newest_release():
         return merge_assemblies({a: models[a] for a in order})["REF"]
 
     assert merged(["A", "B"]) == merged(["B", "A"])
+
+
+# pytest runs threads of its own; the retriever CLI process forking the workers has only one.
+@pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
+@pytest.mark.parametrize("workers", [1, 2])
+def test_write_annotation_models(tmp_path, workers):
+    # Releases split once and the references built one at a time: the same models as
+    # get_annotation_models and merge_assemblies give.
+    releases = str(Path(__file__).parent.joinpath("data/annotation_releases/"))
+    expected = merge_assemblies(get_annotation_models(load_metadata(releases)))
+    written = write_annotation_models(load_metadata(releases), str(tmp_path), workers=workers)
+    assert sorted(written) == sorted(expected)
+    for ref_id, model in expected.items():
+        assert json.load((tmp_path / f"{ref_id}.annotations").open()) == model
+
+
+def test_write_annotation_models_skip_existing(tmp_path):
+    releases = str(Path(__file__).parent.joinpath("data/annotation_releases/"))
+    (tmp_path / "NT_113901.1.annotations").write_text("{}")
+    selected = write_annotation_models(load_metadata(releases), str(tmp_path), skip_existing=True)
+    assert "NT_113901.1" in selected and len(selected) == 12
+    assert (tmp_path / "NT_113901.1.annotations").read_text() == "{}"
+    assert len(list(tmp_path.glob("*.annotations"))) == 12 and not list(tmp_path.glob("*.tmp"))
+
+
+def test_retrieve_assemblies_skip_existing_sequences(tmp_path, monkeypatch):
+    # Interrupted during the sequences: the run continued writes only the missing ones.
+    monkeypatch.setattr(ncbi_assemblies, "fetch", lambda r_id, _: (r_id, "fasta"))
+    monkeypatch.setattr(ncbi_assemblies, "parse", lambda r_id, _: {"seq": f"sequence of {r_id}"})
+    releases = str(Path(__file__).parent.joinpath("data/annotation_releases/"))
+    models = tmp_path / "models"
+    write_annotation_models(load_metadata(releases), str(models))
+    (models / "NT_113901.1.sequence").write_text("ACGT")
+    retrieve_assemblies(
+        releases, str(models), str(tmp_path / "index"), downloaded=True, include_sequence=True,
+        skip_existing=True,
+    )
+    assert (models / "NT_113901.1.sequence").read_text() == "ACGT"
+    assert len(list(models.glob("*.sequence"))) == 12
+    assert (models / "NC_000003.12.sequence").read_text() == "sequence of NC_000003.12"
+
+
+def test_write_annotation_models_clears_work_after_failure(tmp_path, monkeypatch):
+    # A failed write still frees the split releases.
+    def fail_write(ref_id):
+        assert ref_id in ncbi_assemblies._WORK["blocks"]
+        raise OSError("write failed")
+
+    monkeypatch.setattr(ncbi_assemblies, "_write_reference", fail_write)
+    releases = Path(__file__).parent / "data" / "annotation_releases"
+    with pytest.raises(OSError, match="write failed"):
+        write_annotation_models(load_metadata(releases), tmp_path)
+    assert not ncbi_assemblies._WORK

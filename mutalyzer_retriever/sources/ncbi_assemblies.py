@@ -1,6 +1,9 @@
 import gzip
 import json
+import multiprocessing
+import os
 import xml.etree.ElementTree as ET
+import zlib
 from copy import deepcopy
 from io import BytesIO
 from pathlib import Path
@@ -563,33 +566,35 @@ def _process_gff3_file(
     gff3_data, models, assembly_id, assembly_details, ref_id_start, processed_ref_ids
 ):
     """Process a GFF3 file and update models dictionary."""
-    with gzip.open(BytesIO(gff3_data), 'rt') as f:
-        current_id = ""
-        current_content = ""
-        header_lines = ""
-        # Only collect the lines of the requested references (all, by default).
-        keep = True
+    for ref_id, content in _sequence_blocks(gff3_data, ref_id_start):
+        _finalize_current_model(
+            ref_id, content, models, assembly_id, assembly_details, ref_id_start, processed_ref_ids
+        )
 
+
+def _sequence_blocks(gff3_data, ref_id_start=None):
+    """
+    Get the GFF3 content of each sequence of a release (of the requested references, all by
+    default): the header lines, its sequence-region line and its own lines.
+    """
+    with gzip.open(BytesIO(gff3_data), "rt") as f:
+        current_id = ""
+        lines = []
+        header_lines = ""
+        keep = True
         for line in f:
             if line.startswith("#!"):
                 header_lines += line
             elif line.startswith("##sequence-region"):
-                _finalize_current_model(
-                    current_id, current_content, models, assembly_id,
-                    assembly_details, ref_id_start, processed_ref_ids
-                )
-
+                if not _should_skip(current_id, ref_id_start):
+                    yield current_id, "".join(lines)
                 current_id = line.split()[1]
                 keep = not _should_skip(current_id, ref_id_start)
-                current_content = f"##gff-version 3\n{header_lines}{line}" if keep else ""
+                lines = [f"##gff-version 3\n{header_lines}{line}"] if keep else []
             elif keep and (line.startswith("##species") or line.startswith(current_id)):
-                current_content += line
-
-        # Process final entry
-        _finalize_current_model(
-            current_id, current_content, models, assembly_id,
-            assembly_details, ref_id_start, processed_ref_ids
-        )
+                lines.append(line)
+        if not _should_skip(current_id, ref_id_start):
+            yield current_id, "".join(lines)
 
 
 def _finalize_current_model(
@@ -795,6 +800,107 @@ def write_sequences_index(metadata, directory_index):
         path.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
 
 
+def _split_releases(metadata, ref_id_start=None):
+    """
+    Cut each release once into the GFF3 content of its sequences, kept zlib compressed:
+    {ref_id: {assembly_id: {freeze_date_id: [content, ...]}}}.
+    The GFF3 data of each release is removed from metadata once cut, to free the memory.
+    """
+    print("\nSplit the releases into their sequences:")
+    blocks = {}
+    for assembly_id in metadata:
+        for freeze_date_id in sorted(metadata[assembly_id]):
+            print(f" - {assembly_id} {freeze_date_id}")
+            gff3_data = metadata[assembly_id][freeze_date_id].pop("gff3")
+            for ref_id, content in _sequence_blocks(gff3_data, ref_id_start):
+                releases = blocks.setdefault(ref_id, {}).setdefault(assembly_id, {})
+                releases.setdefault(freeze_date_id, []).append(zlib.compress(content.encode(), 1))
+    return blocks
+
+
+def _build_reference(ref_id, assembly_blocks, release_details):
+    """
+    Build the model of a reference from its GFF3 content in the releases of its assemblies, as
+    get_annotation_models and merge_assemblies give it.
+    """
+    models = {}
+    for assembly_id, releases in assembly_blocks.items():
+        assembly_models = {}
+        for freeze_date_id in sorted(releases):
+            for block in releases[freeze_date_id]:
+                _finalize_current_model(
+                    ref_id, zlib.decompress(block).decode(), assembly_models, assembly_id,
+                    release_details[assembly_id][freeze_date_id], None, set()
+                )
+        details = release_details[assembly_id]
+        assembly_models[ref_id]["qualifiers"]["annotations"] = [details[d] for d in sorted(details)]
+        models[assembly_id] = assembly_models
+    return merge_assemblies(models)[ref_id]
+
+
+# The split releases, for the worker processes (inherited when they are forked).
+_WORK = {}
+
+
+def _write_file(path, content):
+    """Write through a temporary file, so that an interrupted write leaves no partial file."""
+    path_tmp = f"{path}.tmp"
+    with open(path_tmp, "w", encoding="utf-8") as tmp_file:
+        tmp_file.write(content)
+    os.replace(path_tmp, path)
+
+
+def _write_reference(ref_id):
+    """Build the model of a reference and write it as `<ref_id>.annotations`."""
+    model = _build_reference(ref_id, _WORK["blocks"][ref_id], _WORK["details"])
+    _write_file(Path(_WORK["directory"]) / f"{ref_id}.annotations", json.dumps(model))
+
+
+def write_annotation_models(
+    metadata, directory_output, ref_id_start=None, workers=1, skip_existing=False
+):
+    """
+    Build and write the model of each reference, one at a time to keep the memory low, from the
+    releases cut once into the content of their sequences (see _split_releases); in parallel
+    with more workers (processes, renewed after a few references).
+
+    :param metadata: Releases as given by `load_metadata` or `download_annotation_releases`
+        (their GFF3 data is removed, see _split_releases).
+    :param directory_output: Where to write the models.
+    :param ref_id_start: Restrict only to certain reference ids.
+    :param workers: Number of processes.
+    :param skip_existing: Skip the references with a model already written (to continue a run).
+    :return: The reference ids selected, including the skipped ones.
+    """
+    Path(directory_output).mkdir(parents=True, exist_ok=True)
+    try:
+        _WORK["blocks"] = _split_releases(metadata, ref_id_start)
+        _WORK["details"] = {
+            assembly_id: {d: _report_info(release["xml"]) for d, release in releases.items()}
+            for assembly_id, releases in metadata.items()
+        }
+        _WORK["directory"] = directory_output
+        selected = list(_WORK["blocks"])
+        ref_ids = [
+            r for r in selected
+            if not (skip_existing and (Path(directory_output) / f"{r}.annotations").exists())
+        ]
+        # The largest first, for a better balance between the workers.
+        ref_ids.sort(
+            key=lambda r: -sum(len(b) for rs in _WORK["blocks"][r].values() for bs in rs.values() for b in bs)
+        )
+        print(f"\nBuild and write the models of {len(ref_ids)} references:")
+        if workers > 1:
+            with multiprocessing.get_context("fork").Pool(workers, maxtasksperchild=4) as pool:
+                list(pool.imap_unordered(_write_reference, ref_ids))
+        else:
+            for r in ref_ids:
+                _write_reference(r)
+        return selected
+    finally:
+        _WORK.clear()
+
+
 def retrieve_assemblies(
     directory_input="./ncbi_annotation_releases",
     directory_output="./ncbi_annotation_models",
@@ -804,6 +910,8 @@ def retrieve_assemblies(
     downloaded=False,
     write_downloaded=False,
     include_sequence=False,
+    workers=1,
+    skip_existing=False,
 ):
     """
     Retrieve the models (including historical transcripts) from the NCBI FTP locations.
@@ -816,6 +924,9 @@ def retrieve_assemblies(
     :param downloaded: The release files are already downloaded in the directory_input.
     :param write_downloaded: Write the release files locally in the in directory_input.
     :param include_sequence: Download also the sequence and write it in the directory_output.
+    :param workers: Number of processes building the models.
+    :param skip_existing: Skip the references with a model (and sequence) already written (to
+        continue a run).
     """
     if downloaded:
         metadata = load_metadata(directory_input, assembly_id_start)
@@ -824,24 +935,19 @@ def retrieve_assemblies(
         if write_downloaded:
             write_annotations_releases(metadata, directory_input)
 
-    models = merge_assemblies(get_annotation_models(metadata, ref_id_start=ref_id_start))
-
-    print("\nWriting the models:")
-    Path(directory_output).mkdir(parents=True, exist_ok=True)
-    for r_id, r_model in models.items():
-        file_path = f"{directory_output}/{r_id}"
-        print(f" - writing: {file_path}.annotations")
-        with open(f"{file_path}.annotations", "w", encoding="utf-8") as annotations_file:
-            annotations_file.write(json.dumps(r_model))
+    ref_ids = write_annotation_models(
+        metadata, directory_output, ref_id_start, workers=workers, skip_existing=skip_existing
+    )
 
     write_sequences_index(metadata, directory_index)
 
     if include_sequence:
         print("\nDownloading and writing the sequences:")
-        for r_id in models:
+        for r_id in ref_ids:
             file_path = f"{directory_output}/{r_id}"
+            if skip_existing and Path(f"{file_path}.sequence").exists():
+                continue
             print(f" - download the sequence for: {r_id}")
             seq = parse(fetch(r_id, "fasta")[0], "fasta")["seq"]
             print(f"  - writing: {file_path}.sequence")
-            with open(f"{file_path}.sequence", "w", encoding="utf-8") as sequence_file:
-                sequence_file.write(seq)
+            _write_file(f"{file_path}.sequence", seq)
