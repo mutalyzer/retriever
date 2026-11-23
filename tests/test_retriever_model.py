@@ -166,3 +166,18 @@ def test_sequence_not_retrieved_fasta(monkeypatch):
     with pytest.raises(NoReferenceError) as e:
         retrieve_model("NM_000077.4", "ncbi", "gff3")
     assert e.value.uncertain_sources == ["ncbi"]
+
+
+def test_sequence_mismatch_details_with_a_comma():
+    # A Note with an unescaped comma is split by the GFF3 reader; NCBI escapes them (%2C).
+    gff3 = "\n".join([
+        "##gff-version 3",
+        "##sequence-region R_1.1 1 100",
+        "R_1.1\tRefSeq\tregion\t1\t100\t.\t+\t.\tID=R_1.1:1..100;mol_type=genomic DNA",
+        "R_1.1\tRefSeq\tgene\t1\t100\t.\t+\t.\tID=gene-G;Name=G",
+        "R_1.1\tRefSeq\tmRNA\t1\t100\t.\t+\t.\tID=rna-NM_1.1;Parent=gene-G;transcript_id=NM_1.1;"
+        "exception=annotated by transcript or proteomic data;Note=alpha,beta",
+        "R_1.1\tRefSeq\texon\t1\t100\t.\t+\t.\tID=exon-1;Parent=rna-NM_1.1;transcript_id=NM_1.1",
+    ]) + "\n"
+    mrna = parse(gff3, sequence_mismatch=True)["features"][0]["features"][0]
+    assert mrna["qualifiers"]["sequence_mismatch_details"] == "alpha, beta"

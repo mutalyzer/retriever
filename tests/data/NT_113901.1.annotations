@@ -76,7 +76,14 @@
           "qualifiers": {
             "biotype": "lnc_RNA",
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript has 12 substitutions compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript has 12 substitutions compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -194,7 +201,14 @@
           "qualifiers": {
             "biotype": "lnc_RNA",
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript has 14 substitutions, 1 non-frameshifting indel compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript has 14 substitutions, 1 non-frameshifting indel compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -297,7 +311,14 @@
           "qualifiers": {
             "biotype": "lnc_RNA",
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript has 13 substitutions, 1 non-frameshifting indel compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript has 13 substitutions, 1 non-frameshifting indel compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -384,7 +405,14 @@
           "qualifiers": {
             "biotype": "lnc_RNA",
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript has 14 substitutions, 1 non-frameshifting indel compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript has 14 substitutions, 1 non-frameshifting indel compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -487,7 +515,14 @@
           "qualifiers": {
             "biotype": "lnc_RNA",
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript has 13 substitutions, 1 non-frameshifting indel compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript has 13 substitutions, 1 non-frameshifting indel compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -600,6 +635,13 @@
           "qualifiers": {
             "gbkey": "misc_RNA",
             "biotype": "misc_RNA",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20220307"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20220307",
               "full_assembly_name": "GRCh37.p13",
@@ -660,6 +702,13 @@
             "tag": [
               "RefSeq Select"
             ],
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20220307"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20220307",
               "full_assembly_name": "GRCh37.p13",
@@ -815,6 +864,13 @@
             }
           ],
           "qualifiers": {
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20220307"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20220307",
               "full_assembly_name": "GRCh37.p13",
@@ -920,6 +976,13 @@
             }
           ],
           "qualifiers": {
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20220307"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20220307",
               "full_assembly_name": "GRCh37.p13",
@@ -1025,6 +1088,13 @@
             }
           ],
           "qualifiers": {
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20220307"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20220307",
               "full_assembly_name": "GRCh37.p13",
@@ -1050,6 +1120,13 @@
           "qualifiers": {
             "gbkey": "misc_RNA",
             "biotype": "misc_RNA",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20190906"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20190906",
               "full_assembly_name": "GRCh37.p13",
@@ -1110,6 +1187,13 @@
             "tag": [
               "RefSeq Select"
             ],
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20190906"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20190906",
               "full_assembly_name": "GRCh37.p13",
@@ -1265,6 +1349,13 @@
             }
           ],
           "qualifiers": {
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20190906"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20190906",
               "full_assembly_name": "GRCh37.p13",
@@ -1370,6 +1461,13 @@
             }
           ],
           "qualifiers": {
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20190906"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20190906",
               "full_assembly_name": "GRCh37.p13",
@@ -1475,6 +1573,13 @@
             }
           ],
           "qualifiers": {
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20190906"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20190906",
               "full_assembly_name": "GRCh37.p13",

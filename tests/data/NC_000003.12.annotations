@@ -74,7 +74,14 @@
           },
           "id": "NR_002582.1",
           "qualifiers": {
-            "biotype": "snoRNA"
+            "biotype": "snoRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -134,7 +141,14 @@
           },
           "id": "NR_148359.2",
           "qualifiers": {
-            "biotype": "antisense_RNA"
+            "biotype": "antisense_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -194,7 +208,14 @@
           },
           "id": "NR_003001.1",
           "qualifiers": {
-            "biotype": "scaRNA"
+            "biotype": "scaRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -262,7 +283,14 @@
           },
           "id": "NR_001566.3",
           "qualifiers": {
-            "biotype": "telomerase_RNA"
+            "biotype": "telomerase_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {

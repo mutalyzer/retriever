@@ -73,7 +73,16 @@
           },
           "id": "TRM-CAT5-1",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -131,7 +140,14 @@
           },
           "id": "TRNAA-AGC",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -190,7 +206,15 @@
           },
           "id": "TRI-AAT7-1",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -249,7 +273,14 @@
           },
           "id": "TRA-AGC9-1",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -308,7 +339,15 @@
           },
           "id": "TRM-CAT4-1",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -367,7 +406,16 @@
           },
           "id": "TRM-CAT4-2",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -426,7 +474,16 @@
           },
           "id": "TRI-AAT6-1",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -485,7 +542,32 @@
           },
           "id": "TRM-CAT4-3",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119",
+                  "20250801"
+                ]
+              },
+              "older_shapes": [
+                {
+                  "releases": {
+                    "GRCh38": [
+                      "20190607"
+                    ]
+                  },
+                  "exons": [
+                    [
+                      26735369,
+                      26735442
+                    ]
+                  ],
+                  "cds": []
+                }
+              ]
+            }
           },
           "features": [
             {
@@ -543,7 +625,14 @@
           },
           "id": "TRNAA-AGC-2",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -602,7 +691,32 @@
           },
           "id": "TRI-AAT7-2",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119",
+                  "20250801"
+                ]
+              },
+              "older_shapes": [
+                {
+                  "releases": {
+                    "GRCh38": [
+                      "20190607"
+                    ]
+                  },
+                  "exons": [
+                    [
+                      26720991,
+                      26721065
+                    ]
+                  ],
+                  "cds": []
+                }
+              ]
+            }
           },
           "features": [
             {
@@ -660,7 +774,14 @@
           },
           "id": "TRNAA-AGC-3",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -719,7 +840,15 @@
           },
           "id": "TRM-CAT5-2",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -777,7 +906,14 @@
           },
           "id": "TRNAA-AGC-4",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -835,7 +971,14 @@
           },
           "id": "TRNAA-AGC-5",
           "qualifiers": {
-            "biotype": "tRNA"
+            "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -899,6 +1042,13 @@
           "id": "TRNAM-CAU",
           "qualifiers": {
             "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20190607",
               "full_assembly_name": "GRCh38.p13",
@@ -967,6 +1117,13 @@
           "id": "TRNAI-AAU",
           "qualifiers": {
             "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20190607",
               "full_assembly_name": "GRCh38.p13",
@@ -1035,6 +1192,13 @@
           "id": "TRNAM-CAU-2",
           "qualifiers": {
             "biotype": "tRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20190607",
               "full_assembly_name": "GRCh38.p13",

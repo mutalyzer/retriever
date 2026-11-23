@@ -85,7 +85,14 @@
           },
           "id": "NR_030583.3",
           "qualifiers": {
-            "biotype": "vault_RNA"
+            "biotype": "vault_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {

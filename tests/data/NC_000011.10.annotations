@@ -78,7 +78,14 @@
           },
           "id": "NR_199791.1",
           "qualifiers": {
-            "biotype": "snRNA"
+            "biotype": "snRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {

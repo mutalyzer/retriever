@@ -72,7 +72,14 @@
           },
           "id": "XR_950600.3",
           "qualifiers": {
-            "biotype": "lnc_RNA"
+            "biotype": "lnc_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -126,6 +133,14 @@
           "id": "XR_950602.2",
           "qualifiers": {
             "biotype": "lnc_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20211119",
               "full_assembly_name": "GRCh38.p13",
@@ -184,6 +199,14 @@
           "id": "XR_950601.2",
           "qualifiers": {
             "biotype": "lnc_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20211119",
               "full_assembly_name": "GRCh38.p13",
@@ -242,6 +265,14 @@
           "id": "XR_950600.2",
           "qualifiers": {
             "biotype": "lnc_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20211119",
               "full_assembly_name": "GRCh38.p13",
@@ -340,7 +371,16 @@
           },
           "id": "NR_038958.1",
           "qualifiers": {
-            "biotype": "lnc_RNA"
+            "biotype": "lnc_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -496,7 +536,16 @@
           },
           "id": "NR_046235.3",
           "qualifiers": {
-            "biotype": "rRNA"
+            "biotype": "rRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -559,7 +608,16 @@
           },
           "id": "NR_003286.4",
           "qualifiers": {
-            "biotype": "rRNA"
+            "biotype": "rRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -622,7 +680,16 @@
           },
           "id": "NR_003285.3",
           "qualifiers": {
-            "biotype": "rRNA"
+            "biotype": "rRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -685,7 +752,16 @@
           },
           "id": "NR_003287.4",
           "qualifiers": {
-            "biotype": "rRNA"
+            "biotype": "rRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119",
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -871,6 +947,14 @@
           "qualifiers": {
             "gbkey": "misc_RNA",
             "biotype": "misc_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20211119",
               "full_assembly_name": "GRCh38.p13",

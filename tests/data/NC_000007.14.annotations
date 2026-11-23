@@ -79,7 +79,14 @@
           "id": "NR_028347.1",
           "qualifiers": {
             "gbkey": "misc_RNA",
-            "biotype": "misc_RNA"
+            "biotype": "misc_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -158,7 +165,14 @@
           },
           "id": "NR_001571.2",
           "qualifiers": {
-            "biotype": "Y_RNA"
+            "biotype": "Y_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {

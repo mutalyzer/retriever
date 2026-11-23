@@ -79,7 +79,14 @@
           },
           "id": "NR_003051.4",
           "qualifiers": {
-            "biotype": "RNase_MRP_RNA"
+            "biotype": "RNase_MRP_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -117,6 +124,14 @@
           "id": "NR_003051.3",
           "qualifiers": {
             "biotype": "RNase_MRP_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20190607",
+                  "20211119"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20211119",
               "full_assembly_name": "GRCh38.p13",

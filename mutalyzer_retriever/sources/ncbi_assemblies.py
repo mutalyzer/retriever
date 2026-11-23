@@ -97,6 +97,92 @@ def _gene_added_from(gene, model):
             _added_from(transcript, model)
 
 
+def _start_history(model, assembly_id, freeze_date_id):
+    """Start the history of the transcripts of a release with that release."""
+    for gene in model.get("features", []):
+        for transcript in gene.get("features", []):
+            if "id" in transcript and transcript["type"] in gff3.TRANSCRIPT_TYPES:
+                transcript.setdefault("qualifiers", {})["history"] = {
+                    "releases": {assembly_id: [freeze_date_id]}
+                }
+
+
+def _get_shape(transcript):
+    """
+    Get the exon and CDS locations of a transcript, and its sequence mismatch (with the
+    details, if any).
+    """
+    shape = {}
+    for feature_type, key in (("exon", "exons"), ("CDS", "cds")):
+        shape[key] = [
+            [f["location"]["start"]["position"], f["location"]["end"]["position"]]
+            for f in transcript.get("features", [])
+            if f["type"] == feature_type
+        ]
+    qualifiers = transcript.get("qualifiers", {})
+    if qualifiers.get("sequence_mismatch"):
+        shape["sequence_mismatch"] = True
+    if qualifiers.get("sequence_mismatch_details"):
+        shape["sequence_mismatch_details"] = qualifiers["sequence_mismatch_details"]
+    return shape
+
+
+def _merge_releases(releases_1, releases_2):
+    """Merge two sets of releases (per assembly id)."""
+    return {
+        assembly_id: sorted(
+            set(releases_1.get(assembly_id, [])) | set(releases_2.get(assembly_id, []))
+        )
+        for assembly_id in sorted(releases_1.keys() | releases_2.keys())
+    }
+
+
+def _merge_history(new_transcript, old_transcript):
+    """
+    Extend the history of a transcript in a newer release with the one of the older release:
+    all the releases, and the shapes (exons, CDS and sequence mismatch details) that differ from
+    the newer one as older shapes, with their releases. The current shape (the transcript
+    itself) is the one of the releases not in an older shape.
+    """
+    new_history = new_transcript["qualifiers"]["history"]
+    old_history = old_transcript["qualifiers"]["history"]
+    older_shapes = [dict(shape) for shape in old_history.get("older_shapes", [])]
+    in_older = {}
+    for shape in older_shapes:
+        in_older = _merge_releases(in_older, shape["releases"])
+    old_current = {
+        assembly_id: [r for r in releases if r not in in_older.get(assembly_id, [])]
+        for assembly_id, releases in old_history["releases"].items()
+    }
+    older_shapes.append(
+        {"releases": {k: v for k, v in old_current.items() if v}, **_get_shape(old_transcript)}
+    )
+
+    def key(shape):
+        return (
+            str(shape["exons"]),
+            str(shape["cds"]),
+            shape.get("sequence_mismatch", False),
+            shape.get("sequence_mismatch_details"),
+        )
+
+    current = key(_get_shape(new_transcript))
+    grouped = {}
+    for shape in older_shapes:
+        if key(shape) == current:
+            continue  # the same as the newer shape: its releases are now the current ones
+        if key(shape) in grouped:
+            releases = grouped[key(shape)]["releases"]
+            grouped[key(shape)]["releases"] = _merge_releases(releases, shape["releases"])
+        else:
+            grouped[key(shape)] = shape
+
+    history = {"releases": _merge_releases(old_history["releases"], new_history["releases"])}
+    if grouped:
+        history["older_shapes"] = list(grouped.values())
+    new_transcript["qualifiers"]["history"] = history
+
+
 def _merge(new, old):
     """
     Include into the new reference model the missing genes and transcripts found only in the old
@@ -107,6 +193,14 @@ def _merge(new, old):
     """
     ts_new = _get_transcripts_mappings(new)
     ts_old = _get_transcripts_mappings(old)
+
+    for t_id in ts_new.keys() & ts_old.keys():
+        new_transcript = new["features"][ts_new[t_id]["i_g"]]["features"][ts_new[t_id]["i_t"]]
+        old_transcript = old["features"][ts_old[t_id]["i_g"]]["features"][ts_old[t_id]["i_t"]]
+        if "history" in new_transcript.get("qualifiers", {}) and "history" in old_transcript.get(
+            "qualifiers", {}
+        ):
+            _merge_history(new_transcript, old_transcript)
 
     # In the order of the old model (most recent release first), so that the first of
     # several copies of an id (e.g. a protein shared by transcript versions) is the newest.
@@ -409,7 +503,9 @@ def get_annotation_models(metadata, ref_id_start=None):
             assemblies.append(assembly_details)
 
             gff3_data = metadata[assembly][freeze_date_id]["gff3"]
-            _process_gff3_file(gff3_data, models, assembly_details, ref_id_start, processed_ref_ids)
+            _process_gff3_file(
+                gff3_data, models, assembly, assembly_details, ref_id_start, processed_ref_ids
+            )
 
         # Update all models with complete assembly list
         for ref_id in processed_ref_ids:
@@ -420,7 +516,9 @@ def get_annotation_models(metadata, ref_id_start=None):
     return out
 
 
-def _process_gff3_file(gff3_data, models, assembly_details, ref_id_start, processed_ref_ids):
+def _process_gff3_file(
+    gff3_data, models, assembly_id, assembly_details, ref_id_start, processed_ref_ids
+):
     """Process a GFF3 file and update models dictionary."""
     with gzip.open(BytesIO(gff3_data), 'rt') as f:
         current_id = ""
@@ -434,7 +532,8 @@ def _process_gff3_file(gff3_data, models, assembly_details, ref_id_start, proces
                 header_lines += line
             elif line.startswith("##sequence-region"):
                 _finalize_current_model(
-                    current_id, current_content, models, assembly_details, ref_id_start, processed_ref_ids
+                    current_id, current_content, models, assembly_id,
+                    assembly_details, ref_id_start, processed_ref_ids
                 )
 
                 current_id = line.split()[1]
@@ -445,11 +544,14 @@ def _process_gff3_file(gff3_data, models, assembly_details, ref_id_start, proces
 
         # Process final entry
         _finalize_current_model(
-            current_id, current_content, models, assembly_details, ref_id_start, processed_ref_ids
+            current_id, current_content, models, assembly_id,
+            assembly_details, ref_id_start, processed_ref_ids
         )
 
 
-def _finalize_current_model(ref_id, content, models, assembly_details, ref_id_start, processed_ref_ids):
+def _finalize_current_model(
+    ref_id, content, models, assembly_id, assembly_details, ref_id_start, processed_ref_ids
+):
     """Finalize and store the current model if it should be processed."""
     if _should_skip(ref_id, ref_id_start):
         return
@@ -457,6 +559,7 @@ def _finalize_current_model(ref_id, content, models, assembly_details, ref_id_st
     print(f"   - parsing reference id: {ref_id}")
     current_model = gff3.parse(content, sequence_mismatch=True)
     current_model["qualifiers"]["annotations"] = assembly_details
+    _start_history(current_model, assembly_id, assembly_details["freeze_date_id"])
 
     if ref_id in models:
         print(f"   - merging: {ref_id}")
@@ -555,7 +658,10 @@ def load_metadata(directory="./ncbi_annotation_releases", assembly_id_start=None
 
 
 def _report_rows(content):
-    """Rows of an assembly report or regions file, keyed by the column names (the last '#' line)."""
+    """
+    Get the rows of an assembly report or regions file, keyed by the column names (the last
+    '#' line).
+    """
     lines = content.decode().splitlines()
     header = [line for line in lines if line.startswith("#")][-1]
     columns = header.lstrip("#").strip().split("\t")
@@ -563,20 +669,20 @@ def _report_rows(content):
 
 
 def _report_header(content, key):
-    """A header value of an assembly report, e.g. 'Taxid' in '# Taxid:          9606'."""
+    """Get a header value of an assembly report, e.g. 'Taxid' in '# Taxid:          9606'."""
     for line in content.decode().splitlines():
         if line.startswith(f"# {key}:"):
             return line.split(":", 1)[1].strip()
 
 
 def _accession(refseq, genbank):
-    """The RefSeq accession, or the GenBank one when there is no RefSeq (e.g., the T2T MT)."""
+    """Get the RefSeq accession, or the GenBank one when there is no RefSeq (e.g., the T2T MT)."""
     return refseq if refseq != "na" else genbank
 
 
 def get_sequences_index(metadata):
     """
-    Per assembly, its sequences as listed in the assembly report and regions files of the
+    Get, per assembly, its sequences as listed in the assembly report and regions files of the
     releases: names, role, chromosome, assembly unit and the region of the alt loci and patches.
     For each accession, keep the attributes from the newest release that lists it and record
     every release in which it appears.

@@ -77,7 +77,14 @@
           },
           "id": "NR_002312.1",
           "qualifiers": {
-            "biotype": "RNase_P_RNA"
+            "biotype": "RNase_P_RNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -142,7 +149,14 @@
           },
           "id": "NR_002715.1",
           "qualifiers": {
-            "biotype": "scRNA"
+            "biotype": "scRNA",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {

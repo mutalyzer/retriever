@@ -660,7 +660,10 @@ def _sequence_mismatch(features, keep):
             ):
                 qualifiers["sequence_mismatch"] = True
                 if note:
-                    qualifiers["sequence_mismatch_details"] = note
+                    # One text, also if the GFF3 reader split a Note at an unescaped comma.
+                    qualifiers["sequence_mismatch_details"] = (
+                        ", ".join(note) if isinstance(note, list) else note
+                    )
             if not qualifiers:
                 feature.pop("qualifiers", None)
         if feature.get("features"):

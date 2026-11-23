@@ -3,6 +3,7 @@ from pathlib import Path
 
 from mutalyzer_retriever.sources.ncbi_assemblies import (
     _merge,
+    _start_history,
     get_annotation_models,
     get_sequences_index,
     load_metadata,
@@ -102,3 +103,112 @@ def test_sequences_index():
     for assembly_id, index in indices.items():
         p = Path(__file__).parent / "data" / f"{assembly_id}.sequences.json"
         assert index == json.load(p.open())
+
+
+def test_merge_history():
+    # NM_1.1 changes its exons in release 2 (A -> B) and back in release 3 (B -> A); NM_2.1 is
+    # only in release 1. Releases: assembly "A", freeze dates "1" to "3".
+    def location(start, end):
+        return {"type": "range", "start": {"type": "point", "position": start},
+                "end": {"type": "point", "position": end}}
+
+    def release(freeze_date_id, exons, transcript_ids=("NM_1.1",), mismatch=None):
+        transcripts = []
+        for transcript_id in transcript_ids:
+            transcript = {"id": transcript_id, "type": "mRNA", "location": location(0, 100),
+                          "features": [{"type": "exon", "location": location(*e)} for e in exons]}
+            if mismatch:
+                transcript["qualifiers"] = {"sequence_mismatch": True, "sequence_mismatch_details": mismatch}
+            transcripts.append(transcript)
+        gene = {"id": "G", "type": "gene", "location": location(0, 100), "features": transcripts}
+        annotations = {"freeze_date_id": freeze_date_id, "full_assembly_name": "A",
+                       "full_assembly_accession": "A.1"}
+        model = {"id": "REF", "type": "record", "location": location(0, 100),
+                 "qualifiers": {"annotations": annotations}, "features": [gene]}
+        _start_history(model, "A", freeze_date_id)
+        return model
+
+    shape_a = [(0, 10), (20, 30)]
+    shape_b = [(0, 10), (40, 50)]
+    model = release("1", shape_a, ("NM_1.1", "NM_2.1"))
+    newer = release("2", shape_b, mismatch="The RefSeq transcript has 1 substitution")
+    _merge(newer, model)
+    model = newer
+    histories = {t["id"]: t["qualifiers"]["history"] for t in model["features"][0]["features"]}
+    assert histories["NM_1.1"] == {
+        "releases": {"A": ["1", "2"]},
+        "older_shapes": [{"releases": {"A": ["1"]}, "exons": [[0, 10], [20, 30]], "cds": []}],
+    }
+    assert histories["NM_2.1"] == {"releases": {"A": ["1"]}}  # only in release 1
+
+    newer = release("3", shape_a)
+    _merge(newer, model)
+    history = newer["features"][0]["features"][0]["qualifiers"]["history"]
+    # Back to shape A: release 2 (shape B, with its mismatch) is the older shape now.
+    assert history == {
+        "releases": {"A": ["1", "2", "3"]},
+        "older_shapes": [
+            {"releases": {"A": ["2"]}, "exons": [[0, 10], [40, 50]], "cds": [],
+             "sequence_mismatch": True,
+             "sequence_mismatch_details": "The RefSeq transcript has 1 substitution"}
+        ],
+    }
+
+
+def test_merge_history_mismatch_only():
+    # The same exons in both releases, but only release 1 reports a sequence mismatch.
+    def location(start, end):
+        return {"type": "range", "start": {"type": "point", "position": start},
+                "end": {"type": "point", "position": end}}
+
+    def release(freeze_date_id, mismatch=None):
+        transcript = {"id": "NM_1.1", "type": "mRNA", "location": location(0, 100),
+                      "features": [{"type": "exon", "location": location(0, 10)}]}
+        if mismatch:
+            transcript["qualifiers"] = {"sequence_mismatch": True, "sequence_mismatch_details": mismatch}
+        gene = {"id": "G", "type": "gene", "location": location(0, 100), "features": [transcript]}
+        model = {"id": "REF", "type": "record", "location": location(0, 100),
+                 "qualifiers": {"annotations": {"freeze_date_id": freeze_date_id}}, "features": [gene]}
+        _start_history(model, "A", freeze_date_id)
+        return model
+
+    model = release("1", mismatch="The RefSeq transcript has 1 substitution")
+    newer = release("2")
+    _merge(newer, model)
+    assert newer["features"][0]["features"][0]["qualifiers"]["history"] == {
+        "releases": {"A": ["1", "2"]},
+        "older_shapes": [
+            {"releases": {"A": ["1"]}, "exons": [[0, 10]], "cds": [],
+             "sequence_mismatch": True,
+             "sequence_mismatch_details": "The RefSeq transcript has 1 substitution"}
+        ],
+    }
+
+
+def test_merge_history_mismatch_without_details():
+    # The same exons in both releases; only release 1 has a sequence mismatch, without details
+    # (an exception without a Note, e.g., for a few differing bases after the poly-A tail).
+    def location(start, end):
+        return {"type": "range", "start": {"type": "point", "position": start},
+                "end": {"type": "point", "position": end}}
+
+    def release(freeze_date_id, mismatch):
+        transcript = {"id": "NM_1.1", "type": "mRNA", "location": location(0, 100),
+                      "features": [{"type": "exon", "location": location(0, 10)}]}
+        if mismatch:
+            transcript["qualifiers"] = {"sequence_mismatch": True}
+        gene = {"id": "G", "type": "gene", "location": location(0, 100), "features": [transcript]}
+        model = {"id": "REF", "type": "record", "location": location(0, 100),
+                 "qualifiers": {"annotations": {"freeze_date_id": freeze_date_id}}, "features": [gene]}
+        _start_history(model, "A", freeze_date_id)
+        return model
+
+    model = release("1", mismatch=True)
+    newer = release("2", mismatch=False)
+    _merge(newer, model)
+    assert newer["features"][0]["features"][0]["qualifiers"]["history"] == {
+        "releases": {"A": ["1", "2"]},
+        "older_shapes": [
+            {"releases": {"A": ["1"]}, "exons": [[0, 10]], "cds": [], "sequence_mismatch": True}
+        ],
+    }

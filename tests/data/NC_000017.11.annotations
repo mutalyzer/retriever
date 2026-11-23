@@ -79,7 +79,14 @@
           },
           "id": "NR_029493.1",
           "qualifiers": {
-            "biotype": "primary_transcript"
+            "biotype": "primary_transcript",
+            "history": {
+              "releases": {
+                "GRCh38": [
+                  "20250801"
+                ]
+              }
+            }
           },
           "features": [
             {

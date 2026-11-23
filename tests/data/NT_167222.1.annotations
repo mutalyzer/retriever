@@ -288,7 +288,15 @@
             "gbkey": "misc_RNA",
             "biotype": "misc_RNA",
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript has 1 substitution compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript has 1 substitution compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20220307",
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -406,7 +414,15 @@
           "id": "NM_001306068.3",
           "qualifiers": {
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript has 2 substitutions compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript has 2 substitutions compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20220307",
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -476,7 +492,15 @@
           "id": "NM_001293798.3",
           "qualifiers": {
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript has 2 substitutions compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript has 2 substitutions compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20220307",
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -562,7 +586,15 @@
           "id": "NM_001363820.2",
           "qualifiers": {
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript has 2 substitutions compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript has 2 substitutions compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20220307",
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {

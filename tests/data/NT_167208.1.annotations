@@ -74,7 +74,16 @@
           "qualifiers": {
             "biotype": "lnc_RNA",
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript aligns at 10% coverage compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript aligns at 10% coverage compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20190906",
+                  "20220307",
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -161,7 +170,16 @@
           "qualifiers": {
             "biotype": "lnc_RNA",
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript aligns at 12% coverage compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript aligns at 12% coverage compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20190906",
+                  "20220307",
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -264,7 +282,16 @@
           "qualifiers": {
             "biotype": "lnc_RNA",
             "sequence_mismatch": true,
-            "sequence_mismatch_details": "The RefSeq transcript aligns at 7% coverage compared to this genomic sequence"
+            "sequence_mismatch_details": "The RefSeq transcript aligns at 7% coverage compared to this genomic sequence",
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20190906",
+                  "20220307",
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -390,7 +417,15 @@
           "qualifiers": {
             "tag": [
               "RefSeq Select"
-            ]
+            ],
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20220307",
+                  "20240902"
+                ]
+              }
+            }
           },
           "features": [
             {
@@ -606,6 +641,13 @@
             "tag": [
               "RefSeq Select"
             ],
+            "history": {
+              "releases": {
+                "GRCh37": [
+                  "20190906"
+                ]
+              }
+            },
             "annotation_added_from": {
               "freeze_date_id": "20190906",
               "full_assembly_name": "GRCh37.p13",
