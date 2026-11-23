@@ -7,6 +7,8 @@ from mutalyzer_retriever.sources.ncbi_assemblies import (
     get_annotation_models,
     get_sequences_index,
     load_metadata,
+    merge_assemblies,
+    retrieve_assemblies,
 )
 
 from .commons import _get_content, patch_retriever, references
@@ -212,3 +214,78 @@ def test_merge_history_mismatch_without_details():
             {"releases": {"A": ["1"]}, "exons": [[0, 10]], "cds": [], "sequence_mismatch": True}
         ],
     }
+
+
+def test_retrieve_assemblies_merges_a_shared_reference(tmp_path):
+    # NT_113901.1 is in GRCh37 and GRCh38: one file, with the releases and history of both.
+    retrieve_assemblies(
+        str(Path(__file__).parent.joinpath("data/annotation_releases/")),
+        str(tmp_path / "models"),
+        str(tmp_path / "index"),
+        downloaded=True,
+    )
+    model = json.load((tmp_path / "models" / "NT_113901.1.annotations").open())
+    assert [(r["full_assembly_name"], r["freeze_date_id"]) for r in model["qualifiers"]["annotations"]] == [
+        ("GRCh37.p13", "20190906"), ("GRCh37.p13", "20220307"), ("GRCh37.p13", "20240902"),
+        ("GRCh38.p13", "20190607"), ("GRCh38.p13", "20211119"), ("GRCh38.p14", "20250801"),
+    ]
+    transcripts = {t["id"]: t["qualifiers"] for g in model["features"] for t in g.get("features", [])
+                   if "history" in t.get("qualifiers", {})}
+    # In both assemblies, only in GRCh37 (its newest release kept as the last one seen), only in GRCh38.
+    assert transcripts["NR_144628.2"]["history"] == {
+        "releases": {"GRCh37": ["20220307"], "GRCh38": ["20211119", "20250801"]}
+    }
+    assert transcripts["NR_188603.1"]["history"] == {"releases": {"GRCh37": ["20240902"]}}
+    assert transcripts["NR_188603.1"]["annotation_added_from"]["freeze_date_id"] == "20240902"
+    assert transcripts["NR_187193.1"]["history"] == {"releases": {"GRCh38": ["20250801"]}}
+
+
+def _assembly_model(assembly_id, releases):
+    """A model of REF built from releases [(freeze date id, exons of NM_1.1)] of an assembly."""
+    def location(start, end):
+        return {"type": "range", "start": {"type": "point", "position": start},
+                "end": {"type": "point", "position": end}}
+
+    model = None
+    for freeze_date_id, exons in releases:
+        transcript = {"id": "NM_1.1", "type": "mRNA", "location": location(0, 100),
+                      "features": [{"type": "exon", "location": location(*e)} for e in exons]}
+        gene = {"id": "G", "type": "gene", "location": location(0, 100), "features": [transcript]}
+        annotations = {"freeze_date_id": freeze_date_id, "full_assembly_name": assembly_id,
+                       "full_assembly_accession": assembly_id}
+        newer = {"id": "REF", "type": "record", "location": location(0, 100),
+                 "qualifiers": {"annotations": annotations}, "features": [gene]}
+        _start_history(newer, assembly_id, freeze_date_id)
+        if model:
+            _merge(newer, model)
+        model = newer
+    model["qualifiers"]["annotations"] = [
+        {"freeze_date_id": d, "full_assembly_name": assembly_id, "full_assembly_accession": assembly_id}
+        for d, _ in releases
+    ]
+    return model
+
+
+def test_merge_assemblies_keeps_the_older_shapes_of_both():
+    # NM_1.1 in B: [0, 10] in release 2, [0, 20] in release 4; in A: [0, 20] in release 1.
+    merged = merge_assemblies({
+        "A": {"REF": _assembly_model("A", [("1", [(0, 20)])])},
+        "B": {"REF": _assembly_model("B", [("2", [(0, 10)]), ("4", [(0, 20)])])},
+    })
+    transcript = merged["REF"]["features"][0]["features"][0]
+    assert transcript["qualifiers"]["history"] == {
+        "releases": {"A": ["1"], "B": ["2", "4"]},
+        "older_shapes": [{"releases": {"B": ["2"]}, "exons": [[0, 10]], "cds": []}],
+    }
+
+
+def test_merge_assemblies_same_newest_release():
+    # A and B both have release 3, with different exons: the result does not depend on the order.
+    def merged(order):
+        models = {
+            "A": {"REF": _assembly_model("A", [("3", [(0, 10)])])},
+            "B": {"REF": _assembly_model("B", [("3", [(0, 20)])])},
+        }
+        return merge_assemblies({a: models[a] for a in order})["REF"]
+
+    assert merged(["A", "B"]) == merged(["B", "A"])

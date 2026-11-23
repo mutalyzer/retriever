@@ -139,21 +139,25 @@ def _merge_releases(releases_1, releases_2):
 
 def _merge_history(new_transcript, old_transcript):
     """
-    Extend the history of a transcript in a newer release with the one of the older release:
-    all the releases, and the shapes (exons, CDS and sequence mismatch details) that differ from
-    the newer one as older shapes, with their releases. The current shape (the transcript
-    itself) is the one of the releases not in an older shape.
+    Extend the history of a transcript in a newer model with the one of an older model (the
+    next release, or another assembly): all the releases, and the shapes (exons, CDS and sequence
+    mismatch) that differ from the newer one as older shapes, with their releases, from both
+    histories. The current shape (the transcript itself) is the one of the releases not in an
+    older shape.
     """
     new_history = new_transcript["qualifiers"]["history"]
     old_history = old_transcript["qualifiers"]["history"]
-    older_shapes = [dict(shape) for shape in old_history.get("older_shapes", [])]
     in_older = {}
-    for shape in older_shapes:
+    for shape in old_history.get("older_shapes", []):
         in_older = _merge_releases(in_older, shape["releases"])
     old_current = {
         assembly_id: [r for r in releases if r not in in_older.get(assembly_id, [])]
         for assembly_id, releases in old_history["releases"].items()
     }
+    older_shapes = [
+        dict(shape)
+        for shape in old_history.get("older_shapes", []) + new_history.get("older_shapes", [])
+    ]
     older_shapes.append(
         {"releases": {k: v for k, v in old_current.items() if v}, **_get_shape(old_transcript)}
     )
@@ -516,6 +520,45 @@ def get_annotation_models(metadata, ref_id_start=None):
     return out
 
 
+def merge_assemblies(models):
+    """
+    Merge the models of a reference in several assemblies (e.g., NT_113901.1 in GRCh37 and
+    GRCh38) into one, with the annotations and the history of all of them; the model with the
+    newest release is the base, as for the releases of one assembly (see _merge).
+
+    The models are merged in place (they can be whole chromosomes): they are consumed and should
+    not be used afterwards.
+
+    :param models: The models per assembly id, as given by get_annotation_models.
+    :return: The models per reference id.
+    """
+    per_reference = {}
+    for assembly_id, assembly_models in models.items():
+        for ref_id, model in assembly_models.items():
+            per_reference.setdefault(ref_id, []).append((assembly_id, model))
+
+    def newest_release(assembly_model):
+        assembly_id, model = assembly_model
+        # The assembly id as tie-breaker, so that the result does not depend on the input order.
+        return max(r["freeze_date_id"] for r in model["qualifiers"]["annotations"]), assembly_id
+
+    merged = {}
+    for ref_id, ref_models in per_reference.items():
+        ref_models = [model for _, model in sorted(ref_models, key=newest_release)]
+        model = ref_models[0]
+        for newer in ref_models[1:]:
+            print(f" - merging the assemblies of: {ref_id}")
+            releases = model["qualifiers"]["annotations"]
+            # _merge records the release of the older model (its newest one) for its transcripts.
+            model["qualifiers"]["annotations"] = releases[-1]
+            _merge(newer, model)
+            model["qualifiers"]["annotations"] = releases
+            newer["qualifiers"]["annotations"] = releases + newer["qualifiers"]["annotations"]
+            model = newer
+        merged[ref_id] = model
+    return merged
+
+
 def _process_gff3_file(
     gff3_data, models, assembly_id, assembly_details, ref_id_start, processed_ref_ids
 ):
@@ -781,27 +824,24 @@ def retrieve_assemblies(
         if write_downloaded:
             write_annotations_releases(metadata, directory_input)
 
-    models = get_annotation_models(metadata, ref_id_start=ref_id_start)
+    models = merge_assemblies(get_annotation_models(metadata, ref_id_start=ref_id_start))
 
     print("\nWriting the models:")
     Path(directory_output).mkdir(parents=True, exist_ok=True)
-    for assembly_id, references in models.items():
-        print(f" - assembly: {assembly_id}")
-        for r_id, r_model in references.items():
-            file_path = f"{directory_output}/{r_id}"
-            print(f"  - writing: {file_path}.annotations")
-            with open(f"{file_path}.annotations", "w", encoding="utf-8") as annotations_file:
-                annotations_file.write(json.dumps(r_model))
+    for r_id, r_model in models.items():
+        file_path = f"{directory_output}/{r_id}"
+        print(f" - writing: {file_path}.annotations")
+        with open(f"{file_path}.annotations", "w", encoding="utf-8") as annotations_file:
+            annotations_file.write(json.dumps(r_model))
 
     write_sequences_index(metadata, directory_index)
 
     if include_sequence:
         print("\nDownloading and writing the sequences:")
-        for assembly_id, references in models.items():
-            for r_id in references:
-                file_path = f"{directory_output}/{r_id}"
-                print(f" - download the sequence for: {r_id}")
-                seq = parse(fetch(r_id, "fasta")[0], "fasta")["seq"]
-                print(f"  - writing: {file_path}.sequence")
-                with open(f"{file_path}.sequence", "w", encoding="utf-8") as sequence_file:
-                    sequence_file.write(seq)
+        for r_id in models:
+            file_path = f"{directory_output}/{r_id}"
+            print(f" - download the sequence for: {r_id}")
+            seq = parse(fetch(r_id, "fasta")[0], "fasta")["seq"]
+            print(f"  - writing: {file_path}.sequence")
+            with open(f"{file_path}.sequence", "w", encoding="utf-8") as sequence_file:
+                sequence_file.write(seq)
