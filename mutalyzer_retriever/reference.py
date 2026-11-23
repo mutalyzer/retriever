@@ -115,6 +115,11 @@ ASSEMBLIES = {
     "GRCH37": GRCH37,
 }
 
+# The organism of the assemblies above, all human (as given in the NCBI assembly reports).
+ASSEMBLY_ORGANISMS = {
+    assembly_id: {"taxon": "9606", "organism": "Homo sapiens (human)"} for assembly_id in ASSEMBLIES
+}
+
 
 def get_model_qualifier(model, qualifier):
     if (
@@ -153,28 +158,38 @@ def get_assembly_id(assembly_id):
     return None
 
 
-def get_assembly_chromosome_accession(r_id, s_id):
-    if r_id is not None:
-        assembly = r_id.upper()
-    else:
-        return None
-    if assembly in ASSEMBLY_ALIASES:
-        assembly = ASSEMBLY_ALIASES[assembly]
-    elif assembly not in ASSEMBLIES:
-        return None
-
-    if s_id is not None:
-        if s_id.upper().startswith("CHR"):
-            chr_number = s_id.upper().split("CHR")[1]
-        else:
-            chr_number = s_id.upper()
-    else:
-        return None
-
+def _resolve_in_assembly(assembly, name):
+    """
+    The sequence to use for a name in an assembly (see resolve_reference_id): chromosomes from the
+    stored tables, the rest from the sequences index; None if the name is not known there.
+    """
+    chr_number = _normalize_chromosome_name(name)
     if chr_number in ASSEMBLIES[assembly]:
-        return ASSEMBLIES[assembly][chr_number]
+        return {"selector_type": "chromosome", "accession": ASSEMBLIES[assembly][chr_number]}
 
-    return _chromosome_ids().get(assembly, {}).get(s_id.upper())
+    match = _chromosome_ids().get(assembly, {}).get(name.upper())
+    return _resolved(*match, "selector_type") if match else None
+
+
+def _resolved(accession, name_type, name, type_key):
+    """
+    The result for an indexed name (see resolve_reference_id), with its type of name under
+    type_key ("reference_type" or "selector_type").
+    """
+    if name_type != "genbank":
+        return {type_key: name_type, "accession": accession}
+    resolved = {type_key: "genbank", "accession": name}
+    if accession != name:
+        resolved["refseq"] = accession
+    return resolved
+
+
+def get_assembly_chromosome_accession(r_id, s_id):
+    assembly = get_assembly_id(r_id)
+    if assembly is None or s_id is None:
+        return None
+    resolved = _resolve_in_assembly(assembly, s_id)
+    return resolved["accession"] if resolved else None
 
 
 @lru_cache
@@ -182,7 +197,9 @@ def _chromosome_ids():
     """
     Like ASSEMBLIES, but from the sequences indices and also for the patches, alt loci and
     scaffolds: per assembly, the names of its sequences (UCSC, GRC, GenBank, upper case) to their
-    accession, from the `*.sequences.json` files in the MUTALYZER_ASSEMBLY_INDEX_DIR setting (if present).
+    accession (RefSeq, or GenBank without one), the type of name ("ucsc", "grc" or "genbank") and
+    the name as written, from the `*.sequences.json` files in the MUTALYZER_ASSEMBLY_INDEX_DIR
+    setting (if present).
     A name kept under two accessions (e.g., chr11_KI270721v1_random, NT_187376.1 in GRCh38.p13 and
     KI270721.1 in p14) goes to the one in the newest release.
     """
@@ -195,23 +212,100 @@ def _chromosome_ids():
         for accession, sequence in sorted(
             index["sequences"].items(), key=lambda item: max(item[1]["releases"])
         ):
-            for key in ("ucsc", "name", "genbank"):
+            for name_type, key in (("ucsc", "ucsc"), ("grc", "name"), ("genbank", "genbank")):
                 if sequence.get(key):
-                    assembly_names[sequence[key].upper()] = accession
+                    assembly_names[sequence[key].upper()] = (accession, name_type, sequence[key])
     return names
 
 
-def get_accession_from_name(name):
-    """
-    The accession of a sequence name (UCSC, GRC or GenBank) given without its assembly, if it
-    points to one accession in the indexed assemblies (e.g., chr1_KQ031383v1_fix). The stored
-    chromosome tables are counted as well, so chromosome names (chr1, 1, chrM) always need the
-    assembly, whichever indices are present.
-    """
+def _normalize_chromosome_name(name):
+    """Uppercase the name and remove one leading CHR prefix."""
     name = name.upper()
-    chromosome = name[3:] if name.startswith("CHR") else name
-    accessions = {names[name] for names in _chromosome_ids().values() if name in names}
-    accessions |= {table[chromosome] for table in ASSEMBLIES.values() if chromosome in table}
-    if len(accessions) == 1:
-        return accessions.pop()
+    return name[3:] if name.startswith("CHR") else name
+
+
+def is_chromosome_name(name):
+    """A chromosome name of the stored tables (e.g., chr7, 7, chrX, chrM) given without its assembly."""
+    chromosome = _normalize_chromosome_name(name)
+    return any(chromosome in table for table in ASSEMBLIES.values())
+
+
+def get_chromosome_options(name):
+    """
+    For a chromosome name given without its assembly (chr7, 7, chrM), per assembly its accession
+    and organism, e.g., {"GRCH38": {"chromosome_id": "NC_000007.14", "taxon": "9606",
+    "organism": "Homo sapiens (human)"}, ...}; empty for other names.
+    """
+    key = _normalize_chromosome_name(name)
+    return {
+        assembly_id: {"chromosome_id": table[key], **ASSEMBLY_ORGANISMS[assembly_id]}
+        for assembly_id, table in ASSEMBLIES.items()
+        if key in table
+    }
+
+
+def get_chromosome_assembly(chr_id):
+    """
+    The assembly and organism of a chromosome accession of the stored tables, e.g.,
+    {"assembly_id": "GRCH38", "taxon": "9606", "organism": "Homo sapiens (human)"} for
+    NC_000007.14; the first one in ASSEMBLIES for one shared by assemblies (NC_012920.1).
+    """
+    for assembly_id, table in ASSEMBLIES.items():
+        if chr_id in table.values():
+            return {"assembly_id": assembly_id, **ASSEMBLY_ORGANISMS[assembly_id]}
     return None
+
+
+def _lookup_sequence_name(name):
+    """
+    The sequence to use for an indexed name given without its assembly (see
+    resolve_reference_id), if the name points to one sequence in all the indexed assemblies. If
+    they give that sequence under different types of name, "genbank" goes first (the name is an
+    accession then).
+    """
+    key = name.upper()
+    matches = {names[key] for names in _chromosome_ids().values() if key in names}
+    if len({accession for accession, _, _ in matches}) == 1:
+        accession, name_type, indexed_name = min(
+            matches, key=lambda match: ("genbank", "grc", "ucsc").index(match[1])
+        )
+        return _resolved(accession, name_type, indexed_name, "reference_type")
+    return None
+
+
+def resolve_reference_id(reference_id, selector_id=None):
+    """
+    What a reference id that names an assembly sequence (instead of being a RefSeq accession)
+    points to, with the assembly as reference id and the name as selector id, or without an
+    assembly; None for other ids (e.g., NM_003002.4, or GRCh38(NM_003002.4), a transcript).
+
+    The types describe the input: reference_type is "assembly", "chromosome" (a chromosome name
+    without an assembly), "ucsc", "grc" or "genbank"; selector_type, with an assembly, is
+    "chromosome", "ucsc", "grc" or "genbank". The output is the accession of the sequence to use
+    (a GenBank accession is the sequence itself; if the same sequence also has a RefSeq
+    accession, that one is in refseq) or, for
+    a chromosome name without an assembly, the options per assembly (see get_chromosome_options):
+
+        GRCh38(chr1)                 {"reference_type": "assembly", "selector_type": "chromosome",
+                                      "accession": "NC_000001.11"}
+        GRCh38(chr1_KQ031383v1_fix)  {"reference_type": "assembly", "selector_type": "ucsc",
+                                      "accession": "NW_012132914.1"}
+        GRCh38(HG1342_HG2282_PATCH)  {"reference_type": "assembly", "selector_type": "grc",
+                                      "accession": "NW_012132914.1"}
+        GRCh38(KQ031383.1)           {"reference_type": "assembly", "selector_type": "genbank",
+                                      "accession": "KQ031383.1", "refseq": "NW_012132914.1"}
+        GRCh38(KI270721.1)           {"reference_type": "assembly", "selector_type": "genbank",
+                                      "accession": "KI270721.1"}
+        chr7                         {"reference_type": "chromosome", "options": {...}}
+        chr1_KQ031383v1_fix          {"reference_type": "ucsc", "accession": "NW_012132914.1"}
+        KQ031383.1                   {"reference_type": "genbank", "accession": "KQ031383.1",
+                                      "refseq": "NW_012132914.1"}
+    """
+    assembly = get_assembly_id(reference_id)
+    if assembly:
+        resolved = _resolve_in_assembly(assembly, selector_id) if selector_id else None
+        return {"reference_type": "assembly", **resolved} if resolved else None
+    options = get_chromosome_options(reference_id)
+    if options:
+        return {"reference_type": "chromosome", "options": options}
+    return _lookup_sequence_name(reference_id)
