@@ -3,6 +3,7 @@ import requests
 
 from mutalyzer_retriever.configuration import DEFAULT_TIMEOUT
 from mutalyzer_retriever.retriever import (
+    InvalidReferenceId,
     NoReferenceError,
     NoReferenceRetrieved,
     _fetch_unknown_source,
@@ -10,6 +11,7 @@ from mutalyzer_retriever.retriever import (
     extract_feature_model,
     get_annotations_from_file_cache,
     get_reference_model_segmented,
+    retrieve_raw,
 )
 
 
@@ -97,6 +99,31 @@ def test_fetch_unknown_source_all_fail_raises_not_retrieved(monkeypatch):
 
     with pytest.raises(NoReferenceRetrieved):
         _fetch_unknown_source("BOGUS_ID", None, None)
+
+
+@pytest.mark.parametrize(
+    "r_id, position, character",
+    [
+        ("NM_006231,4:C.133C>T", 9, ","),
+        ("NG_017003,", 9, ","),
+        ("NM_006231 NM_000059", 9, " "),
+        ("1018191682", None, None),
+    ],
+)
+def test_retrieve_raw_rejects_non_ids_without_fetching(
+    monkeypatch, r_id, position, character
+):
+    def fail(*args, **kwargs):
+        raise AssertionError("nothing should be fetched")
+
+    monkeypatch.setattr("mutalyzer_retriever.retriever.lrg.fetch_lrg", fail)
+    monkeypatch.setattr("mutalyzer_retriever.retriever.ncbi.fetch", fail)
+    monkeypatch.setattr("mutalyzer_retriever.retriever.ensembl.fetch", fail)
+
+    with pytest.raises(InvalidReferenceId) as e:
+        retrieve_raw(r_id)
+    assert (e.value.position, e.value.character) == (position, character)
+    assert isinstance(e.value, NoReferenceRetrieved)
 
 
 def test_fetch_unknown_source_unexpected_ncbi_error_propagates(monkeypatch):

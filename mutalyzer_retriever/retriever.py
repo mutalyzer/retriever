@@ -1,4 +1,5 @@
 import json
+import re
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
@@ -24,6 +25,29 @@ class NoReferenceRetrieved(Exception):
 
 class ReferenceParseError(NoReferenceRetrieved):
     """The reference was retrieved, but its content could not be parsed."""
+
+
+class InvalidReferenceId(NoReferenceRetrieved):
+    """
+    The reference id is invalid: it has a character other than a letter, digit, "_",
+    "." or "-", or no letter. NCBI reads "," or " " as a list of ids and a number as a GI
+    number, returning other records (e.g., "NM_006231,3").
+    """
+
+    def __init__(self, reference_id):
+        self.reference_id = reference_id
+        unexpected = re.search(r"[^A-Za-z0-9_.-]", reference_id)
+        # 0-based, as in Python; None when the id only lacks letters.
+        self.position = unexpected.start() if unexpected else None
+        self.character = unexpected.group() if unexpected else None
+        if unexpected:
+            message = (
+                f"Unexpected character {self.character!r} at position "
+                f"{self.position + 1} in reference id {reference_id!r}"
+            )
+        else:
+            message = f"Reference id {reference_id!r} contains no letters"
+        super().__init__(message)
 
 
 class NoReferenceError(Exception):
@@ -132,6 +156,13 @@ def retrieve_raw(
     :returns: Reference content.
     :rtype: str
     """
+    # Two checks: a single pattern for both backtracks quadratically.
+    if not (
+        re.fullmatch(r"[A-Za-z0-9_.-]+", reference_id)
+        and re.search(r"[A-Za-z]", reference_id)
+    ):
+        raise InvalidReferenceId(reference_id)
+
     reference_content = None
 
     if reference_source is None:
