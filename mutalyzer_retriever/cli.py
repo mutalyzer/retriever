@@ -146,6 +146,21 @@ def _args_parser():
         help="skip the references with a model (and sequence) already written",
         action="store_true",
     )
+    parser_ncbi_assemblies.add_argument(
+        "--update",
+        help="bring the models already written in the output up to date with the releases",
+        action="store_true",
+    )
+    parser_ncbi_assemblies.add_argument(
+        "--update_ref_ids",
+        nargs="+",
+        help="with --add_releases, the references whose models (in the output) to update",
+    )
+    parser_ncbi_assemblies.add_argument(
+        "--add_releases",
+        nargs="+",
+        help="only add these releases (e.g., GRCh38__20261107) to the --update_ref_ids models",
+    )
 
     parser_ncbi_assemblies_index = subparsers.add_parser(
         "ncbi_assemblies_index",
@@ -212,6 +227,9 @@ def _retrieve_assemblies(args):
         include_sequence=args.include_sequence,
         workers=args.workers,
         skip_existing=args.skip_existing,
+        update=args.update,
+        update_ref_ids=args.update_ref_ids,
+        add_releases=[tuple(r.split("__")) for r in args.add_releases or []],
     )
 
 

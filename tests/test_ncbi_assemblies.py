@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -6,6 +7,7 @@ import pytest
 from mutalyzer_retriever.sources import ncbi_assemblies
 from mutalyzer_retriever.sources.ncbi_assemblies import (
     _merge,
+    _report_info,
     _start_history,
     get_annotation_models,
     get_sequences_index,
@@ -346,3 +348,200 @@ def test_write_annotation_models_clears_work_after_failure(tmp_path, monkeypatch
     with pytest.raises(OSError, match="write failed"):
         write_annotation_models(load_metadata(releases), tmp_path)
     assert not ncbi_assemblies._WORK
+
+
+def _releases(*keep):
+    """The test releases (assembly id, freeze date id) to keep."""
+    metadata = load_metadata(str(Path(__file__).parent.joinpath("data/annotation_releases/")))
+    for assembly_id in list(metadata):
+        for freeze_date_id in list(metadata[assembly_id]):
+            if (assembly_id, freeze_date_id) not in keep:
+                del metadata[assembly_id][freeze_date_id]
+        if not metadata[assembly_id]:
+            del metadata[assembly_id]
+    return metadata
+
+
+G37 = [("GRCh37", "20190906"), ("GRCh37", "20220307"), ("GRCh37", "20240902")]
+G38 = [("GRCh38", "20190607"), ("GRCh38", "20211119"), ("GRCh38", "20250801")]
+
+
+def _assert_same_files(directory_1, directory_2):
+    assert sorted(p.name for p in directory_1.iterdir()) == sorted(p.name for p in directory_2.iterdir())
+    for path in directory_1.iterdir():
+        assert path.read_text() == (directory_2 / path.name).read_text()
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        [G37 + G38],
+        [G38[:1], G38[:2], G38],
+        [G37[:1], G37],
+        # NT_113901.1, in both, with GRCh38 the newest: the next GRCh38 release.
+        [G37[:1] + G38[:2], G37[:1] + G38],
+        # NT_113901.1, only in GRCh37 first: GRCh38 merged as the newest assembly.
+        [G37, G37 + G38],
+        # NT_113901.1 built again: with GRCh37 the newest, a GRCh38 release.
+        [[r for r in G37 + G38 if r != G38[-1]], G37 + G38],
+        # NT_113901.1 built again: older releases.
+        [G38, G37 + G38],
+    ],
+)
+def test_write_annotation_models_update(tmp_path, steps):
+    # Updated with other releases: the same models as a full build.
+    for releases in steps:
+        write_annotation_models(_releases(*releases), str(tmp_path / "update"), update=True)
+    write_annotation_models(_releases(*steps[-1]), str(tmp_path / "full"))
+    _assert_same_files(tmp_path / "full", tmp_path / "update")
+
+
+def test_write_annotation_models_update_one_behind(tmp_path):
+    # Only NT_167208.1 (GRCh37) behind: NT_113901.1, with all the GRCh37 releases, untouched.
+    write_annotation_models(_releases(*G37, *G38), str(tmp_path / "full"))
+    write_annotation_models(_releases(*G37, *G38), str(tmp_path / "update"))
+    write_annotation_models(_releases(*G37[:2]), str(tmp_path / "update"), "NT_167208.1")
+    write_annotation_models(_releases(*G37, *G38), str(tmp_path / "update"), update=True)
+    _assert_same_files(tmp_path / "full", tmp_path / "update")
+
+
+def test_write_annotation_models_update_missing_models(tmp_path):
+    # Only one model written before: the others are built.
+    write_annotation_models(_releases(*G38), str(tmp_path / "full"))
+    write_annotation_models(_releases(*G38), str(tmp_path / "update"), "NC_000017.11")
+    write_annotation_models(_releases(*G38), str(tmp_path / "update"), update=True)
+    _assert_same_files(tmp_path / "full", tmp_path / "update")
+
+
+def test_write_annotation_models_add_releases(tmp_path):
+    # Only the models of the references given are updated, as a full build.
+    write_annotation_models(_releases(*G38), str(tmp_path / "full"))
+    write_annotation_models(_releases(*G38[:2]), str(tmp_path / "update"))
+    older = {p.name: p.read_text() for p in (tmp_path / "update").iterdir()}
+    ref_ids = ["NC_000006.12", "NT_113901.1"]
+    write_annotation_models(
+        _releases(*G38), str(tmp_path / "update"), update_ref_ids=ref_ids, add_releases=G38[2:]
+    )
+    for path in (tmp_path / "update").iterdir():
+        if path.name.removesuffix(".annotations") in ref_ids:
+            assert path.read_text() == (tmp_path / "full" / path.name).read_text()
+        else:
+            assert path.read_text() == older[path.name]
+
+
+def test_write_annotation_models_add_releases_without_model(tmp_path):
+    write_annotation_models(_releases(*G38[:2]), str(tmp_path))
+    with pytest.raises(ValueError, match="NC_000017.11: no model"):
+        write_annotation_models(
+            _releases(*G38), str(tmp_path), update_ref_ids=["NC_000017.11"], add_releases=G38[2:]
+        )
+
+
+@pytest.mark.parametrize(
+    "older",
+    [
+        # NT_113901.1 with GRCh37 the newest: a GRCh38 release.
+        [r for r in G37 + G38 if r != G38[-1]],
+        # Older releases.
+        G38,
+    ],
+)
+def test_write_annotation_models_add_releases_needs_a_full_build(tmp_path, older):
+    write_annotation_models(_releases(*older), str(tmp_path))
+    written = {p.name: p.read_text() for p in tmp_path.iterdir()}
+    with pytest.raises(ValueError, match="NT_113901.1: cannot add .* it needs a full build"):
+        write_annotation_models(
+            _releases(*G37, *G38), str(tmp_path), update_ref_ids=["NT_113901.1"],
+            add_releases=[r for r in G37 + G38 if r not in older],
+        )
+    assert {p.name: p.read_text() for p in tmp_path.iterdir()} == written
+
+
+
+@pytest.mark.parametrize("add", [False, True])
+def test_write_annotation_models_release_without_gff3(tmp_path, add):
+    # The release would be recorded in the models without its transcripts.
+    write_annotation_models(_releases(*G38[:2]), str(tmp_path))
+    written = {p.name: p.read_text() for p in tmp_path.iterdir()}
+    metadata = _releases(*G38)
+    del metadata["GRCh38"]["20250801"]["gff3"]
+    options = {"update_ref_ids": ["NT_113901.1"], "add_releases": G38[2:]} if add else {"update": True}
+    with pytest.raises(ValueError, match=r"without their GFF3 data: \[\('GRCh38', '20250801'\)\]"):
+        write_annotation_models(metadata, str(tmp_path), **options)
+    assert {p.name: p.read_text() for p in tmp_path.iterdir()} == written
+
+
+def test_load_metadata_gff3_releases():
+    directory = Path(__file__).parent / "data" / "annotation_releases"
+    metadata = load_metadata(directory, gff3_releases=G38[2:])
+    assert [(a, d) for a, ds in metadata.items() for d, r in ds.items() if "gff3" in r] == G38[2:]
+    assert all("xml" in r for ds in metadata.values() for r in ds.values())
+
+
+def test_download_annotation_releases_gff3_releases(monkeypatch):
+    directory = Path(__file__).parent / "data" / "annotation_releases"
+    xmls = {d: next(directory.glob(f"GRCh38__{d}__*.xml")).read_bytes() for _, d in G38[1:]}
+    downloaded = []
+
+    def download(url):
+        downloaded.append(url)
+        return xmls[url.split("/")[0]] if url.endswith(".xml") else b"content"
+
+    monkeypatch.setattr(ncbi_assemblies, "download_ncbi_releases_file", download)
+    urls = {"GRCh38": [(f"{d}/a_genomic.gff.gz", f"{d}/a.xml") for _, d in G38[1:]]}
+    metadata = ncbi_assemblies.download_annotation_releases(urls, gff3_releases=G38[2:])
+
+    assert [u for u in downloaded if u.endswith(".gz")] == ["20250801/a_genomic.gff.gz"]
+    assert "gff3" not in metadata["GRCh38"]["20211119"]
+    assert metadata["GRCh38"]["20250801"]["gff3"] == b"content"
+
+
+def test_retrieve_assemblies_add_releases(tmp_path, monkeypatch):
+    # Only the GFF3 of the releases added is read; the models as a full build.
+    directory = Path(__file__).parent / "data" / "annotation_releases"
+    write_annotation_models(_releases(*G37, *G38), str(tmp_path / "full"))
+    write_annotation_models(_releases(*G37, *G38[:2]), str(tmp_path / "update"))
+    loaded = []
+
+    def load(*args, **kwargs):
+        metadata = load_metadata(*args, **kwargs)
+        loaded.extend((a, d) for a, ds in metadata.items() for d, r in ds.items() if "gff3" in r)
+        return metadata
+
+    monkeypatch.setattr(ncbi_assemblies, "load_metadata", load)
+    retrieve_assemblies(
+        str(directory), str(tmp_path / "update"), str(tmp_path / "index"), downloaded=True,
+        update_ref_ids=["NC_000006.12"], add_releases=G38[2:],
+    )
+    assert loaded == G38[2:]
+    path = "NC_000006.12.annotations"
+    assert (tmp_path / "update" / path).read_text() == (tmp_path / "full" / path).read_text()
+
+
+def test_report_info_assembly():
+    # A report with several assemblies (e.g., RS_2026_11): the one of the assembly id.
+    xml = (
+        "<Report><BuildInfo><FreezeDateId>20261107</FreezeDateId></BuildInfo><AssembliesReport>"
+        "<FullAssembly><Name>GRCh38.p14</Name><Accession>GCF_000001405.40</Accession></FullAssembly>"
+        "<FullAssembly><Name>T2T-CHM13v2.0</Name><Accession>GCF_009914755.1</Accession></FullAssembly>"
+        "</AssembliesReport></Report>"
+    )
+    assert _report_info(xml, "T2T-CHM13v2")["full_assembly_accession"] == "GCF_009914755.1"
+    assert _report_info(xml, "GRCh38")["full_assembly_name"] == "GRCh38.p14"
+
+
+def test_link_unversioned(tmp_path):
+    for name in ["NC_000001.10", "NC_000001.11", "NC_012920.1"]:
+        (tmp_path / f"{name}.annotations").write_text("{}")
+
+    ncbi_assemblies.link_unversioned(tmp_path)
+    ncbi_assemblies.link_unversioned(tmp_path)  # Again, e.g., after an update.
+
+    links = {p.name: os.readlink(p) for p in tmp_path.iterdir() if p.is_symlink()}
+    assert links == {
+        "NC_000001.annotations": "NC_000001.11.annotations",
+        "NC_000001.sequence": "NC_000001.11.sequence",
+        "NC_012920.annotations": "NC_012920.1.annotations",
+        "NC_012920.sequence": "NC_012920.1.sequence",
+    }
+    assert len(list(tmp_path.iterdir())) == 7

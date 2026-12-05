@@ -10,8 +10,10 @@ from pathlib import Path
 
 import requests
 
+from ..configuration import cache_link
 from ..parser import parse
 from ..parsers import gff3
+from ..retriever import _link
 from ..util import get_range
 from .ncbi import fetch
 
@@ -411,16 +413,28 @@ def _annotations_urls():
     return annotations_urls
 
 
-def _report_info(xml_content):
-    tree = ET.ElementTree(ET.fromstring(xml_content))
-    root = tree.getroot()
+def _report_info(xml_content, assembly_id=None):
+    """
+    Get the freeze date and the assembly of an annotation report. A report can list several
+    assemblies (e.g., GRCh38.p14 and T2T-CHM13v2.0 for RS_2026_11): the one starting with the
+    assembly id is taken, the first one otherwise.
+    """
+    root = ET.fromstring(xml_content)
+    assemblies = root.findall("./AssembliesReport/FullAssembly")
+    assembly = next(
+        (a for a in assemblies if assembly_id and a.find("Name").text.startswith(assembly_id)),
+        assemblies[0],
+    )
     return {
         "freeze_date_id": root.find("./BuildInfo/FreezeDateId").text,
-        "full_assembly_name": root.find("./AssembliesReport/FullAssembly/Name").text,
-        "full_assembly_accession": root.find(
-            "./AssembliesReport/FullAssembly/Accession"
-        ).text,
+        "full_assembly_name": assembly.find("Name").text,
+        "full_assembly_accession": assembly.find("Accession").text,
     }
+
+
+def _with_gff3(gff3_releases, assembly_id, freeze_date_id):
+    """If the GFF3 file of a release is to be loaded (all of them without gff3_releases)."""
+    return gff3_releases is None or (assembly_id, freeze_date_id) in gff3_releases
 
 
 def download_ncbi_releases_file(url):
@@ -435,9 +449,10 @@ def _file_name(url):
     return url.split("/")[-1]
 
 
-def download_annotation_releases(urls, assembly_id_start=None):
+def download_annotation_releases(urls, assembly_id_start=None, gff3_releases=None):
     """
-    Download the annotations (GFF3) report (XML) files in the provided directory.
+    Download the annotations (GFF3) report (XML) files in the provided directory; the GFF3
+    files only of the gff3_releases, (assembly_id, freeze_date_id) pairs, if given.
     """
     print("\nDownloading assembly releases:")
     metadata = {}
@@ -454,14 +469,14 @@ def download_annotation_releases(urls, assembly_id_start=None):
             response_xml = download_ncbi_releases_file(url_xml)
             freeze_date_id = _report_info(response_xml)["freeze_date_id"]
             print(f"   - freeze date: {freeze_date_id}")
-            print(f"   - downloading gff3: {url_gff3}")
-            response_gff3 = download_ncbi_releases_file(url_gff3)
             metadata[assembly_id][freeze_date_id] = {
-                "file_name_gff3": _file_name(url_gff3),
                 "file_name_xml": _file_name(url_xml),
                 "xml": response_xml,
-                "gff3": response_gff3,
             }
+            if _with_gff3(gff3_releases, assembly_id, freeze_date_id):
+                print(f"   - downloading gff3: {url_gff3}")
+                metadata[assembly_id][freeze_date_id]["file_name_gff3"] = _file_name(url_gff3)
+                metadata[assembly_id][freeze_date_id]["gff3"] = download_ncbi_releases_file(url_gff3)
             # The assembly report and regions files are next to the GFF3, with the same prefix.
             for kind in ASSEMBLY_FILES:
                 url = url_gff3.replace("_genomic.gff.gz", f"_{kind}.txt")
@@ -478,15 +493,16 @@ def write_annotations_releases(metadata, directory="./ncbi_annotation_releases")
     for assembly_id, freeze_dates in metadata.items():
         for freeze_date_id, file_data in freeze_dates.items():
             file_name_xml = f"{assembly_id}__{freeze_date_id}__{metadata[assembly_id][freeze_date_id]['file_name_xml']}"
-            file_name_gff3 = f"{assembly_id}__{freeze_date_id}__{metadata[assembly_id][freeze_date_id]['file_name_gff3']}"
             path_xml = Path(directory) / file_name_xml
-            path_gff3 = Path(directory) / file_name_gff3
             print(f" - writing xml: {path_xml}")
             with open(path_xml, "wb") as xml_file:
                 xml_file.write(file_data["xml"])
-            print(f" - writing gff3: {path_gff3}")
-            with open(path_gff3, "wb") as gff3_file:
-                gff3_file.write(file_data["gff3"])
+            if "gff3" in file_data:
+                file_name_gff3 = f"{assembly_id}__{freeze_date_id}__{file_data['file_name_gff3']}"
+                path_gff3 = Path(directory) / file_name_gff3
+                print(f" - writing gff3: {path_gff3}")
+                with open(path_gff3, "wb") as gff3_file:
+                    gff3_file.write(file_data["gff3"])
             for kind in ASSEMBLY_FILES:
                 file_name = file_data[f"file_name_{kind}"]
                 path = Path(directory) / f"{assembly_id}__{freeze_date_id}__{file_name}"
@@ -506,7 +522,7 @@ def get_annotation_models(metadata, ref_id_start=None):
 
         for freeze_date_id in sorted(metadata[assembly]):
             print(f"  - freeze date: {freeze_date_id}")
-            assembly_details = _report_info(metadata[assembly][freeze_date_id]["xml"])
+            assembly_details = _report_info(metadata[assembly][freeze_date_id]["xml"], assembly)
             assemblies.append(assembly_details)
 
             gff3_data = metadata[assembly][freeze_date_id]["gff3"]
@@ -672,7 +688,13 @@ def annotations_summary(models_directory, ref_id_start=None):
     _per_model()
 
 
-def load_metadata(directory="./ncbi_annotation_releases", assembly_id_start=None, gff3=True):
+def load_metadata(
+    directory="./ncbi_annotation_releases", assembly_id_start=None, gff3=True, gff3_releases=None
+):
+    """
+    Load the release files of a directory. The GFF3 files are large: only the ones of the
+    gff3_releases, (assembly_id, freeze_date_id) pairs, if given, and none without gff3.
+    """
     print("\nLoading annotation releases:")
     metadata = {}
     for path_file in Path(directory).iterdir():
@@ -687,7 +709,7 @@ def load_metadata(directory="./ncbi_annotation_releases", assembly_id_start=None
             if freeze_date not in metadata[assembly]:
                 metadata[assembly][freeze_date] = {}
             print(f"  - date: {freeze_date}")
-            if file_path.endswith("gz") and gff3:
+            if file_path.endswith("gz") and gff3 and _with_gff3(gff3_releases, assembly, freeze_date):
                 print(f"   - load gff: {file_name}")
                 metadata[assembly][freeze_date]["file_name_gff3"] = file_name.split("__")[-1]
                 with open(path_file, "rb") as gff_file:
@@ -810,6 +832,8 @@ def _split_releases(metadata, ref_id_start=None):
     blocks = {}
     for assembly_id in metadata:
         for freeze_date_id in sorted(metadata[assembly_id]):
+            if "gff3" not in metadata[assembly_id][freeze_date_id]:
+                continue
             print(f" - {assembly_id} {freeze_date_id}")
             gff3_data = metadata[assembly_id][freeze_date_id].pop("gff3")
             for ref_id, content in _sequence_blocks(gff3_data, ref_id_start):
@@ -856,8 +880,161 @@ def _write_reference(ref_id):
     _write_file(Path(_WORK["directory"]) / f"{ref_id}.annotations", json.dumps(model))
 
 
+def _full_annotations(assembly_ids, details):
+    """Get the annotations (releases) of a full build of a reference in these assemblies."""
+    # As merge_assemblies: the assemblies by their newest release, the newest one last.
+    order = sorted(assembly_ids, key=lambda assembly_id: (max(details[assembly_id]), assembly_id))
+    return [details[a][d] for a in order for d in sorted(details[a])]
+
+
+def _update_task(ref_id, annotations, full, details):
+    """
+    Get how a model with these annotations becomes the one of a full build (with the full
+    annotations): None if it already is, (ref_id, assembly_id, [freeze_date_id, ...]) for
+    adding the releases of one assembly (see _update_reference), and ref_id otherwise (it needs
+    a full build). Releases can be added only after the ones the model has:
+    - of the assembly of its newest release, as the next steps of the build (see
+      _finalize_current_model);
+    - all of another assembly, newer, merged as the newest one (see merge_assemblies).
+    """
+    if annotations == full:
+        return None
+    added = full[len(annotations):]
+    if full[: len(annotations)] != annotations:
+        return ref_id
+    assembly_ids = {a for a, releases in details.items() if added[0] in releases.values()}
+    assembly_id = assembly_ids.pop()
+    releases = details[assembly_id]
+    if not all(release in releases.values() for release in added):
+        return ref_id
+    in_model = any(release in annotations for release in releases.values())
+    if in_model and annotations[-1] not in releases.values():
+        return ref_id
+    if added[0 if in_model else -1]["freeze_date_id"] <= annotations[-1]["freeze_date_id"]:
+        return ref_id
+    return ref_id, assembly_id, [r["freeze_date_id"] for r in added]
+
+
+def _update_reference(task):
+    """Add the releases of an assembly to the model of a reference (see _update_task)."""
+    ref_id, assembly_id, dates = task
+    path = Path(_WORK["directory"]) / f"{ref_id}.annotations"
+    model = json.loads(path.read_text(encoding="utf-8"))
+    annotations = model["qualifiers"]["annotations"]
+    releases = _WORK["details"][assembly_id]
+    blocks = _WORK["blocks"].get(ref_id, {}).get(assembly_id, {})
+    if any(release in annotations for release in releases.values()):
+        # As during the build: the model with its newest release, merged into each newer one.
+        models = {ref_id: model}
+        model["qualifiers"]["annotations"] = annotations[-1]
+        for freeze_date_id in dates:
+            for block in blocks.get(freeze_date_id, []):
+                _finalize_current_model(
+                    ref_id, zlib.decompress(block).decode(), models, assembly_id,
+                    releases[freeze_date_id], None, set()
+                )
+        model = models[ref_id]
+        model["qualifiers"]["annotations"] = annotations + [releases[d] for d in dates]
+    else:
+        assembly_model = _build_reference(ref_id, {assembly_id: blocks}, _WORK["details"])
+        # The written model under an id of its own; the assembly, newer, is the base.
+        model = merge_assemblies({"written": {ref_id: model}, assembly_id: {ref_id: assembly_model}})
+        model = model[ref_id]
+    _write_file(path, json.dumps(model))
+
+
+def _written_annotations(path):
+    """
+    Get the annotations (releases) of a model written, from the start of the file when there
+    (as json.dumps writes them, before the features), to not load a whole chromosome.
+    """
+    with open(path, encoding="utf-8") as model_file:
+        start = model_file.read(1 << 16)
+    before, key, after = start.partition('"annotations": ')
+    if key and '"features": ' not in before:
+        try:
+            return json.JSONDecoder().raw_decode(after)[0]
+        except json.JSONDecodeError:
+            pass
+    return json.loads(Path(path).read_text(encoding="utf-8"))["qualifiers"]["annotations"]
+
+
+def _update_or_write_reference(ref_id):
+    """Bring the model of a reference up to date with the releases, or build it (if needed)."""
+    path = Path(_WORK["directory"]) / f"{ref_id}.annotations"
+    if not path.exists():
+        return _write_reference(ref_id)
+    annotations = _written_annotations(path)
+    full = _full_annotations(_WORK["blocks"][ref_id], _WORK["details"])
+    task = _update_task(ref_id, annotations, full, _WORK["details"])
+    if task == ref_id:
+        _write_reference(ref_id)
+    elif task:
+        _update_reference(task)
+
+
+def _add_releases_tasks(directory, ref_ids, releases, details, blocks):
+    """
+    Get the tasks to add releases ((assembly_id, freeze_date_id) pairs) to the models of the
+    references (see _update_task); the releases of other assemblies than the ones of a model are
+    skipped. Only releases newer than the ones of the assembly of its newest release can be
+    added to a model.
+    """
+    tasks = []
+    for ref_id in ref_ids:
+        path = Path(directory) / f"{ref_id}.annotations"
+        if not path.exists():
+            raise ValueError(f"{ref_id}: no model to add releases to")
+        annotations = _written_annotations(path)
+        added = []
+        for assembly_id, freeze_date_id in sorted(releases, key=lambda r: r[1]):
+            release = details[assembly_id][freeze_date_id]
+            in_model = any(r in annotations for r in details[assembly_id].values())
+            if release not in annotations and (in_model or assembly_id in blocks.get(ref_id, {})):
+                added.append(release)
+        task = _update_task(ref_id, annotations, annotations + added, details)
+        if task == ref_id or (task and not any(r in annotations for r in details[task[1]].values())):
+            raise ValueError(
+                f"{ref_id}: cannot add {[r['freeze_date_id'] for r in added]}, it needs a full build"
+            )
+        if task:
+            tasks.append(task)
+    return tasks
+
+
+def _run(function, tasks, workers):
+    """Run a function on each task, in parallel with more workers."""
+    if workers > 1:
+        with multiprocessing.get_context("fork").Pool(workers, maxtasksperchild=4) as pool:
+            list(pool.imap_unordered(function, tasks))
+    else:
+        for task in tasks:
+            function(task)
+
+
+def _check_releases(metadata, add_releases=None):
+    """
+    Check that the releases to build from, all or the ones to add, are there with their GFF3
+    data: a release without it would be recorded in the models without its transcripts.
+    """
+    releases = add_releases or [(a, d) for a, dates in metadata.items() for d in dates]
+    unknown = [r for r in releases if r[1] not in metadata.get(r[0], {})]
+    if unknown:
+        raise ValueError(f"Releases not found: {unknown}")
+    missing = [r for r in releases if "gff3" not in metadata[r[0]][r[1]]]
+    if missing:
+        raise ValueError(f"Releases without their GFF3 data: {missing}")
+
+
 def write_annotation_models(
-    metadata, directory_output, ref_id_start=None, workers=1, skip_existing=False
+    metadata,
+    directory_output,
+    ref_id_start=None,
+    workers=1,
+    skip_existing=False,
+    update=False,
+    update_ref_ids=None,
+    add_releases=None,
 ):
     """
     Build and write the model of each reference, one at a time to keep the memory low, from the
@@ -870,16 +1047,39 @@ def write_annotation_models(
     :param ref_id_start: Restrict only to certain reference ids.
     :param workers: Number of processes.
     :param skip_existing: Skip the references with a model already written (to continue a run).
+    :param update: Bring the models already written up to date: add the releases they miss
+        (see _update_task), or build them again if that is not possible.
+    :param update_ref_ids: With add_releases, the references whose models to update.
+    :param add_releases: Only add these releases, (assembly_id, freeze_date_id) pairs, to the
+        models of the update_ref_ids, reading only these releases (an error, before writing
+        anything, if a model needs a full build).
     :return: The reference ids selected, including the skipped ones.
     """
     Path(directory_output).mkdir(parents=True, exist_ok=True)
     try:
-        _WORK["blocks"] = _split_releases(metadata, ref_id_start)
         _WORK["details"] = {
-            assembly_id: {d: _report_info(release["xml"]) for d, release in releases.items()}
+            assembly_id: {d: _report_info(release["xml"], assembly_id) for d, release in releases.items()}
             for assembly_id, releases in metadata.items()
         }
         _WORK["directory"] = directory_output
+        if bool(add_releases) != bool(update_ref_ids):
+            raise ValueError("update_ref_ids and add_releases go together")
+        _check_releases(metadata, add_releases)
+        if add_releases:
+            for assembly_id, releases in metadata.items():
+                for freeze_date_id, release in releases.items():
+                    if (assembly_id, freeze_date_id) not in add_releases:
+                        release.pop("gff3", None)
+            _WORK["blocks"] = _split_releases(metadata, tuple(update_ref_ids))
+            tasks = _add_releases_tasks(
+                directory_output, update_ref_ids, add_releases, _WORK["details"], _WORK["blocks"]
+            )
+            print(f"\nAdd the releases to the models of {len(tasks)} references:")
+            _run(_update_reference, tasks, workers)
+            if cache_link():
+                link_unversioned(directory_output)
+            return list(update_ref_ids)
+        _WORK["blocks"] = _split_releases(metadata, ref_id_start)
         selected = list(_WORK["blocks"])
         ref_ids = [
             r for r in selected
@@ -890,15 +1090,27 @@ def write_annotation_models(
             key=lambda r: -sum(len(b) for rs in _WORK["blocks"][r].values() for bs in rs.values() for b in bs)
         )
         print(f"\nBuild and write the models of {len(ref_ids)} references:")
-        if workers > 1:
-            with multiprocessing.get_context("fork").Pool(workers, maxtasksperchild=4) as pool:
-                list(pool.imap_unordered(_write_reference, ref_ids))
-        else:
-            for r in ref_ids:
-                _write_reference(r)
+        _run(_update_or_write_reference if update else _write_reference, ref_ids, workers)
+        if cache_link():
+            link_unversioned(directory_output)
         return selected
     finally:
         _WORK.clear()
+
+
+def link_unversioned(directory):
+    """
+    Link each accession without its version to its newest model, e.g., NC_000001 to
+    NC_000001.11, for the .annotations and the .sequence (the latter is in the cache directory).
+    """
+    newest = {}
+    for path in Path(directory).glob("*.annotations"):
+        accession, _, version = path.name.removesuffix(".annotations").rpartition(".")
+        if not path.is_symlink() and version.isdigit() and int(version) > newest.get(accession, 0):
+            newest[accession] = int(version)
+    for accession, version in newest.items():
+        for extension in (".annotations", ".sequence"):
+            _link(Path(directory), f"{accession}.{version}{extension}", accession + extension)
 
 
 def retrieve_assemblies(
@@ -912,6 +1124,9 @@ def retrieve_assemblies(
     include_sequence=False,
     workers=1,
     skip_existing=False,
+    update=False,
+    update_ref_ids=None,
+    add_releases=None,
 ):
     """
     Retrieve the models (including historical transcripts) from the NCBI FTP locations.
@@ -927,16 +1142,28 @@ def retrieve_assemblies(
     :param workers: Number of processes building the models.
     :param skip_existing: Skip the references with a model (and sequence) already written (to
         continue a run).
+    :param update: Bring the models already written in the directory_output up to date (see
+        write_annotation_models).
+    :param update_ref_ids: With add_releases, the references whose models to update.
+    :param add_releases: Only add these releases to the models of the update_ref_ids (see
+        write_annotation_models).
     """
+    # Adding releases needs only their GFF3 (the other files of all, for the release details).
+    gff3_releases = add_releases or None
     if downloaded:
-        metadata = load_metadata(directory_input, assembly_id_start)
+        metadata = load_metadata(directory_input, assembly_id_start, gff3_releases=gff3_releases)
     else:
-        metadata = download_annotation_releases(_annotations_urls(), assembly_id_start)
+        metadata = download_annotation_releases(
+            _annotations_urls(), assembly_id_start, gff3_releases
+        )
         if write_downloaded:
             write_annotations_releases(metadata, directory_input)
 
     ref_ids = write_annotation_models(
-        metadata, directory_output, ref_id_start, workers=workers, skip_existing=skip_existing
+        metadata, directory_output, ref_id_start, workers=workers, skip_existing=skip_existing,
+        update=update,
+        update_ref_ids=update_ref_ids,
+        add_releases=add_releases,
     )
 
     write_sequences_index(metadata, directory_index)
