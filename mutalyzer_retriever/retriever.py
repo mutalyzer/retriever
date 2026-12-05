@@ -1,5 +1,7 @@
 import json
+import os
 import re
+import uuid
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
@@ -11,6 +13,7 @@ from .configuration import (
     DEFAULT_TIMEOUT,
     cache_add,
     cache_dir,
+    cache_link,
     cache_url,
     lru_cache_maxsize,
 )
@@ -302,30 +305,38 @@ def retrieve_model_from_file(paths=None, is_lrg=False):
 def _file_cache_path(r_id, extension):
     cache_path = cache_dir()
     if cache_path and (Path(cache_path) / (r_id + extension)).is_file():
-        return Path(cache_path) / (r_id + extension)
+        # The link target: a repointed link is read again, an alias shares its entry.
+        return (Path(cache_path) / (r_id + extension)).resolve()
 
 
 # Only reads are cached, not misses: get_reference_model can add the files later.
 def get_annotations_from_file_cache(r_id):
     path = _file_cache_path(r_id, ".annotations")
     if path:
-        return _read_annotations(path)
+        return _read_annotations(path, _file_stamp(path))
 
 
 def get_sequence_from_file_cache(r_id):
     path = _file_cache_path(r_id, ".sequence")
     if path:
-        return _read_sequence(path)
+        return _read_sequence(path, _file_stamp(path))
 
 
+def _file_stamp(path):
+    """Changes when the file is replaced (also by another process)."""
+    stat = path.stat()
+    return stat.st_ino, stat.st_mtime_ns
+
+
+# `stamp` is not read: it is in the lru_cache key, so a replaced file is read again.
 @lru_cache(maxsize=lru_cache_maxsize())
-def _read_annotations(path):
+def _read_annotations(path, stamp):
     with open(path, encoding="utf-8") as json_file:
         return json.load(json_file)
 
 
 @lru_cache(maxsize=lru_cache_maxsize())
-def _read_sequence(path):
+def _read_sequence(path, stamp):
     with open(path, encoding="utf-8") as seq_file:
         return {"seq": seq_file.read()}
 
@@ -338,20 +349,22 @@ def get_from_api_cache(r_id, s_id, timeout=DEFAULT_TIMEOUT):
             response = requests.get(url, params={"selector_id": s_id}, timeout=timeout)
             response.raise_for_status()
             annotations = json.loads(response.text)
-            sequence = get_sequence_from_file_cache(r_id)
+            # The version the API chose, not the one a local alias points to.
+            sequence = get_sequence_from_file_cache(annotations.get("id", r_id))
         except Exception:
             return
 
         if annotations and sequence:
-            return {
-                "annotations": annotations,
-                "sequence": get_sequence_from_file_cache(r_id),
-            }
+            return {"annotations": annotations, "sequence": sequence}
 
 
 def get_from_file_cache(r_id):
-    annotations = get_annotations_from_file_cache(r_id)
-    sequence = get_sequence_from_file_cache(r_id)
+    path = _file_cache_path(r_id, ".annotations")
+    if not path:
+        return
+    annotations = _read_annotations(path, _file_stamp(path))
+    # Follow the alias once: the sequence of the same version, also while repointed.
+    sequence = get_sequence_from_file_cache(path.name.removesuffix(".annotations"))
     if annotations and sequence:
         return {"annotations": annotations, "sequence": sequence}
 
@@ -394,11 +407,68 @@ def get_reference_model(r_id, s_id=None, timeout=DEFAULT_TIMEOUT):
         and model.get("sequence")
         and model["sequence"].get("seq")
     ):
-        with open(Path(cache_path) / (r_id + ".annotations"), "w", encoding="utf-8") as f:
-            f.write(json.dumps(model["annotations"]))
-        with open(Path(cache_path) / (r_id + ".sequence"), "w", encoding="utf-8") as f:
-            f.write(model["sequence"]["seq"])
+        name = r_id
+        if cache_link():
+            name = _versioned_id(r_id, model["annotations"]) or r_id
+        # Keep existing files of a version, e.g., the annotations of an assembly build;
+        # an unversioned file can hold another version than the one just retrieved.
+        versioned = name.rpartition(".")[2].isdigit()
+        kept = False
+        for extension, content in (
+            (".annotations", json.dumps(model["annotations"])),
+            (".sequence", model["sequence"]["seq"]),
+        ):
+            path = Path(cache_path) / (name + extension)
+            if versioned and path.is_file():
+                kept = True
+            else:
+                _write_cache_file(path, content)
+            if name != r_id:
+                _link(Path(cache_path), name + extension, r_id + extension)
+        if kept:
+            # What the next requests will get.
+            return get_from_file_cache(r_id)
     return model
+
+
+def _versioned_id(r_id, annotations):
+    """
+    The versioned id of an unversioned request: the record id (NCBI) or the version
+    qualifier of the gene/transcript with that id (Ensembl).
+    """
+    if annotations.get("id", "").startswith(r_id + "."):
+        return annotations["id"]
+    for gene in annotations.get("features", []):
+        for feature in [gene] + gene.get("features", []):
+            version = feature.get("qualifiers", {}).get("version")
+            if feature.get("id") == r_id and version:
+                return f"{r_id}.{version}"
+
+
+def _write_cache_file(path, content):
+    """
+    Write through a temporary file: no partial file is read, and an alias at the path is
+    replaced, not the file it points to.
+    """
+    temporary = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with open(temporary, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.replace(temporary, path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+def _link(cache_path, target, name):
+    """Point `name` to `target`, replacing an older link atomically."""
+    temporary = cache_path / f"{name}.{uuid.uuid4().hex}.tmp"
+    os.symlink(target, temporary)
+    try:
+        os.replace(temporary, cache_path / name)
+    except OSError:
+        temporary.unlink()
+        raise
 
 
 def get_reference_model_segmented(

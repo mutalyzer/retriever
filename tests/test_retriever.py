@@ -1,3 +1,7 @@
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 import requests
 
@@ -7,9 +11,12 @@ from mutalyzer_retriever.retriever import (
     NoReferenceError,
     NoReferenceRetrieved,
     _fetch_unknown_source,
+    _link,
     _raise_error,
     extract_feature_model,
     get_annotations_from_file_cache,
+    get_from_file_cache,
+    get_reference_model,
     get_reference_model_segmented,
     retrieve_raw,
 )
@@ -267,3 +274,168 @@ def test_annotations_file_cache_miss_not_cached(monkeypatch, tmp_path):
     assert get_annotations_from_file_cache("NM_000000.1") is None
     (tmp_path / "NM_000000.1.annotations").write_text('{"id": "NM_000000.1"}')
     assert get_annotations_from_file_cache("NM_000000.1") == {"id": "NM_000000.1"}
+
+
+ENSEMBL_MODEL = {
+    "id": "17",
+    "features": [
+        {
+            "id": "ENSG00000141510",
+            "qualifiers": {"version": "21"},
+            "features": [{"id": "ENST00000269305", "qualifiers": {"version": "9"}}],
+        }
+    ],
+}
+
+
+def _file_cache(monkeypatch, tmp_path, annotations, link=None, seq="ACGT"):
+    """A file cache in tmp_path, to which get_reference_model adds this model."""
+    retriever = "mutalyzer_retriever.retriever"
+    monkeypatch.setattr(f"{retriever}.cache_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(f"{retriever}.cache_add", lambda: True)
+    monkeypatch.setattr(f"{retriever}.cache_link", lambda: link)
+    monkeypatch.setattr(f"{retriever}.get_from_api_cache", lambda *args: None)
+    monkeypatch.setattr(
+        f"{retriever}.retrieve_model",
+        lambda r_id, timeout: {"annotations": annotations, "sequence": {"seq": seq}},
+    )
+
+
+def _write_annotations(path, ref_id):
+    path.write_text(json.dumps({"id": ref_id}))
+
+
+@pytest.mark.parametrize(
+    "r_id, annotations, link, cached",
+    [
+        ("NM_032373", {"id": "NM_032373.5"}, True, "NM_032373.5"),
+        ("ENST00000269305", ENSEMBL_MODEL, True, "ENST00000269305.9"),
+        ("ENSG00000141510", ENSEMBL_MODEL, True, "ENSG00000141510.21"),
+        ("NM_032373.5", {"id": "NM_032373.5"}, True, None),
+        ("LRG_1", {"id": "LRG_1"}, True, None),
+        ("NM_032373", {"id": "NM_032373.5"}, None, None),
+    ],
+)
+def test_file_cache_link_unversioned(
+    monkeypatch, tmp_path, r_id, annotations, link, cached
+):
+    _file_cache(monkeypatch, tmp_path, annotations, link)
+
+    get_reference_model(r_id)
+
+    for extension in (".annotations", ".sequence"):
+        requested = tmp_path / (r_id + extension)
+        assert requested.is_file()
+        if cached:
+            assert requested.is_symlink()
+            assert os.readlink(requested) == cached + extension
+        else:
+            assert not requested.is_symlink()
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
+        n + e for n in {r_id, cached or r_id} for e in (".annotations", ".sequence")
+    )
+
+
+@pytest.mark.parametrize("with_sequence", [True, False])
+def test_file_cache_link_keeps_versioned_model(monkeypatch, tmp_path, with_sequence):
+    _file_cache(monkeypatch, tmp_path, {"id": "NC_000001.11"}, link=True)
+    # E.g., the merged model of an assembly build, with historical transcripts.
+    merged = {"id": "NC_000001.11", "merged": True}
+    (tmp_path / "NC_000001.11.annotations").write_text(json.dumps(merged))
+    if with_sequence:
+        (tmp_path / "NC_000001.11.sequence").write_text("ACGT")
+
+    model = get_reference_model("NC_000001")
+
+    assert (tmp_path / "NC_000001.annotations").is_symlink()
+    assert json.loads((tmp_path / "NC_000001.annotations").read_text()) == merged
+    assert (tmp_path / "NC_000001.11.sequence").read_text() == "ACGT"
+    # The first request gives what the next ones read from the cache.
+    assert model["annotations"] == merged
+
+
+def test_file_cache_link_concurrent(tmp_path):
+    (tmp_path / "NM_000001.1.annotations").write_text("{}")
+    target, name = "NM_000001.1.annotations", "NM_000001.annotations"
+    with ThreadPoolExecutor(8) as executor:
+        futures = [executor.submit(_link, tmp_path, target, name) for _ in range(200)]
+        for future in futures:
+            future.result()
+
+    assert os.readlink(tmp_path / name) == target
+    assert sorted(p.name for p in tmp_path.iterdir()) == [target, name]
+
+
+def test_file_cache_link_repointed_is_read_again(monkeypatch, tmp_path):
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_dir", lambda: str(tmp_path))
+    for ref_id in ("NM_000001.1", "NM_000001.2"):
+        _write_annotations(tmp_path / f"{ref_id}.annotations", ref_id)
+
+    _link(tmp_path, "NM_000001.1.annotations", "NM_000001.annotations")
+    assert get_annotations_from_file_cache("NM_000001") == {"id": "NM_000001.1"}
+    _link(tmp_path, "NM_000001.2.annotations", "NM_000001.annotations")
+    assert get_annotations_from_file_cache("NM_000001") == {"id": "NM_000001.2"}
+
+
+def test_api_cache_sequence_of_the_returned_version(monkeypatch, tmp_path):
+    retriever = "mutalyzer_retriever.retriever"
+    monkeypatch.setattr(f"{retriever}.cache_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(f"{retriever}.cache_url", lambda: "http://cache")
+    monkeypatch.setattr(
+        f"{retriever}.requests.get",
+        lambda url, params, timeout: _Response(200, '{"id": "NC_000011.10"}'),
+    )
+    (tmp_path / "NC_000011.10.sequence").write_text("AAAA")
+    (tmp_path / "NC_000011.9.sequence").write_text("CCCC")
+    # A local alias pointing to another version than the one the API chose.
+    os.symlink("NC_000011.9.sequence", tmp_path / "NC_000011.sequence")
+
+    model = get_reference_model("NC_000011")
+
+    assert model["annotations"] == {"id": "NC_000011.10", "source": "api_cache"}
+    assert model["sequence"] == {"seq": "AAAA"}
+
+
+def test_file_cache_alias_sequence_of_the_same_version(monkeypatch, tmp_path):
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_dir", lambda: str(tmp_path))
+    for ref_id, seq in (("NC_000011.9", "CCCC"), ("NC_000011.10", "AAAA")):
+        _write_annotations(tmp_path / f"{ref_id}.annotations", ref_id)
+        (tmp_path / f"{ref_id}.sequence").write_text(seq)
+    # Between the two replacements of link_unversioned: only the annotations repointed.
+    os.symlink("NC_000011.10.annotations", tmp_path / "NC_000011.annotations")
+    os.symlink("NC_000011.9.sequence", tmp_path / "NC_000011.sequence")
+
+    assert get_from_file_cache("NC_000011") == {
+        "annotations": {"id": "NC_000011.10"},
+        "sequence": {"seq": "AAAA"},
+    }
+
+
+def test_file_cache_unversioned_partial_rewritten(monkeypatch, tmp_path):
+    _file_cache(monkeypatch, tmp_path, {"id": "NC_000011.10"}, seq="AAAA")
+    # An older version, fetched once without a version, its sequence missing.
+    _write_annotations(tmp_path / "NC_000011.annotations", "NC_000011.9")
+
+    model = get_reference_model("NC_000011")
+
+    assert model["annotations"] == {"id": "NC_000011.10"}
+    written = json.loads((tmp_path / "NC_000011.annotations").read_text())
+    assert written == {"id": "NC_000011.10"}
+    # Read again from the cache, not the annotations read before they were rewritten.
+    assert get_reference_model("NC_000011") == model
+
+
+def test_file_cache_unversioned_alias_replaced(monkeypatch, tmp_path):
+    _file_cache(monkeypatch, tmp_path, {"id": "NC_000011.10"}, seq="AAAA")
+    # An alias of an earlier run with links, its sequence missing.
+    _write_annotations(tmp_path / "NC_000011.9.annotations", "NC_000011.9")
+    os.symlink("NC_000011.9.annotations", tmp_path / "NC_000011.annotations")
+
+    get_reference_model("NC_000011")
+
+    older = json.loads((tmp_path / "NC_000011.9.annotations").read_text())
+    assert older == {"id": "NC_000011.9"}
+    assert not (tmp_path / "NC_000011.annotations").is_symlink()
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "NC_000011.9.annotations", "NC_000011.annotations", "NC_000011.sequence"
+    ]

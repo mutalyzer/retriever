@@ -67,3 +67,7 @@ def lru_cache_maxsize():
 
 def cache_add():
     return settings.get("MUTALYZER_FILE_CACHE_ADD")
+
+
+def cache_link():
+    return settings.get("MUTALYZER_FILE_CACHE_LINK")
