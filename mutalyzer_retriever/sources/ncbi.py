@@ -4,8 +4,9 @@ from urllib.error import HTTPError
 from Bio import Entrez
 
 from ..configuration import DEFAULT_TIMEOUT, settings
+from ..ids import parse_reference_id
 from ..request import Http400, RequestErrors, request
-from ..util import f_e
+from ..util import MoleculeType, f_e
 
 Entrez.email = settings.get("EMAIL")
 Entrez.api_key = settings.get("NCBI_API_KEY")
@@ -150,14 +151,8 @@ def fetch(reference_id, reference_type, size_on=True, timeout=DEFAULT_TIMEOUT):
     # https://support.nlm.nih.gov/knowledgebase/article/KA-03434/
     # https://support.nlm.nih.gov/knowledgebase/article/KA-03389/
     # https://www.ncbi.nlm.nih.gov/books/NBK21091/table/ch18.T.refseq_accession_numbers_and_mole/
-    if (
-        reference_id.startswith("AP_")
-        or reference_id.startswith("NP_")
-        or reference_id.startswith("WP_")
-        or reference_id.startswith("XP_")
-        or reference_id.startswith("YP_")
-        or reference_id.startswith("ZP_")
-    ):
+    parsed = parse_reference_id(reference_id)
+    if parsed["type"] == "refseq" and parsed["moltype"] == MoleculeType.PROTEIN:
         db = "protein"
 
     def _fetch(db):

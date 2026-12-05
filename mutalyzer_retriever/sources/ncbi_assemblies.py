@@ -11,6 +11,7 @@ from pathlib import Path
 import requests
 
 from ..configuration import cache_link
+from ..ids import parse_reference_id
 from ..parser import parse
 from ..parsers import gff3
 from ..retriever import _link
@@ -1105,9 +1106,14 @@ def link_unversioned(directory):
     """
     newest = {}
     for path in Path(directory).glob("*.annotations"):
-        accession, _, version = path.name.removesuffix(".annotations").rpartition(".")
-        if not path.is_symlink() and version.isdigit() and int(version) > newest.get(accession, 0):
-            newest[accession] = int(version)
+        name = path.name.removesuffix(".annotations")
+        parsed = parse_reference_id(name)
+        accession, version = parsed["accession"], parsed["version"]
+        # Only the models under their canonical id (not, e.g., nc_000001.11).
+        if path.is_symlink() or parsed["id"] != name or not version:
+            continue
+        if version > newest.get(accession, 0):
+            newest[accession] = version
     for accession, version in newest.items():
         for extension in (".annotations", ".sequence"):
             _link(Path(directory), f"{accession}.{version}{extension}", accession + extension)

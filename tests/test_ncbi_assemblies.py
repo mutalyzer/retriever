@@ -545,3 +545,22 @@ def test_link_unversioned(tmp_path):
         "NC_012920.sequence": "NC_012920.1.sequence",
     }
     assert len(list(tmp_path.iterdir())) == 7
+
+
+def test_link_unversioned_ascii_versions(tmp_path):
+    (tmp_path / "NC_000001.11.annotations").write_text("{}")
+    (tmp_path / "NC_000001.².annotations").write_text("{}")
+
+    ncbi_assemblies.link_unversioned(tmp_path)
+
+    assert os.readlink(tmp_path / "NC_000001.annotations") == "NC_000001.11.annotations"
+
+
+def test_link_unversioned_canonical_names_only(tmp_path):
+    # A file under another id than the canonical one is not a model to link to.
+    (tmp_path / "NC_000001.10.annotations").write_text("{}")
+    (tmp_path / "nc_000001.11.annotations").write_text("{}")
+
+    ncbi_assemblies.link_unversioned(tmp_path)
+
+    assert os.readlink(tmp_path / "NC_000001.annotations") == "NC_000001.10.annotations"

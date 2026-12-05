@@ -17,6 +17,7 @@ from .configuration import (
     cache_url,
     lru_cache_maxsize,
 )
+from .ids import parse_reference_id
 from .parsers import json_ensembl
 from .parsers.gff3 import GFF3ParseError
 from .sources import ensembl, lrg, ncbi
@@ -159,12 +160,7 @@ def retrieve_raw(
     :returns: Reference content.
     :rtype: str
     """
-    # Two checks: a single pattern for both backtracks quadratically.
-    if not (
-        re.fullmatch(r"[A-Za-z0-9_.-]+", reference_id)
-        and re.search(r"[A-Za-z]", reference_id)
-    ):
-        raise InvalidReferenceId(reference_id)
+    reference_id = _checked_id(reference_id)
 
     reference_content = None
 
@@ -185,6 +181,23 @@ def retrieve_raw(
         if reference_content:
             reference_type = "lrg"
     return reference_content, reference_type, reference_source
+
+
+def _checked_id(reference_id):
+    """
+    The reference id to retrieve, checked first (see InvalidReferenceId). A known id
+    given in another case in uppercase (e.g., nm_000088.4 as NM_000088.4), as the sources
+    are chosen on uppercase prefixes. Ensembl ids as given, for now: Mutalyzer applies
+    _fix_ensembl only to ids asked as ENS..., so the source refuses the others.
+    """
+    # Two checks: a single pattern for both backtracks quadratically.
+    if not (
+        re.fullmatch(r"[A-Za-z0-9_.-]+", reference_id)
+        and re.search(r"[A-Za-z]", reference_id)
+    ):
+        raise InvalidReferenceId(reference_id)
+    parsed = parse_reference_id(reference_id)
+    return reference_id if parsed["type"] == "ensembl" else parsed["id"]
 
 
 def _parse_gff3(reference_id, reference_content, reference_source):
@@ -370,6 +383,7 @@ def get_from_file_cache(r_id):
 
 
 def get_overlap_models(r_id, l_min, l_max, timeout=DEFAULT_TIMEOUT):
+    r_id = _checked_id(r_id)
     api_url = cache_url()
     if api_url:
         url = f"{api_url}/overlap/{r_id}"
@@ -389,6 +403,7 @@ def get_overlap_models(r_id, l_min, l_max, timeout=DEFAULT_TIMEOUT):
 
 
 def get_reference_model(r_id, s_id=None, timeout=DEFAULT_TIMEOUT):
+    r_id = _checked_id(r_id)
 
     model = get_from_api_cache(r_id, s_id, timeout)
     if model:
@@ -400,49 +415,51 @@ def get_reference_model(r_id, s_id=None, timeout=DEFAULT_TIMEOUT):
     model = retrieve_model(r_id, timeout=timeout)
 
     cache_path = cache_dir()
+    name = _retrieved_id(r_id, model.get("annotations") or {})
     if (
         cache_add()
         and cache_path
-        and model.get("annotations")
+        and name
         and model.get("sequence")
         and model["sequence"].get("seq")
     ):
-        name = r_id
-        if cache_link():
-            name = _versioned_id(r_id, model["annotations"]) or r_id
-        # Keep existing files of a version, e.g., the annotations of an assembly build;
-        # an unversioned file can hold another version than the one just retrieved.
-        versioned = name.rpartition(".")[2].isdigit()
+        # Only an unversioned id asked is an alias, of the version retrieved.
+        unversioned = parse_reference_id(r_id)["version"] is None
+        link = cache_link() and unversioned and name != r_id
+        # Keep existing files, e.g., the annotations of an assembly build.
         kept = False
         for extension, content in (
             (".annotations", json.dumps(model["annotations"])),
             (".sequence", model["sequence"]["seq"]),
         ):
             path = Path(cache_path) / (name + extension)
-            if versioned and path.is_file():
+            if path.is_file():
                 kept = True
             else:
                 _write_cache_file(path, content)
-            if name != r_id:
+            if link:
                 _link(Path(cache_path), name + extension, r_id + extension)
         if kept:
             # What the next requests will get.
-            return get_from_file_cache(r_id)
+            return get_from_file_cache(name)
     return model
 
 
-def _versioned_id(r_id, annotations):
+def _retrieved_id(r_id, annotations):
     """
-    The versioned id of an unversioned request: the record id (NCBI) or the version
-    qualifier of the gene/transcript with that id (Ensembl).
+    The id of the reference retrieved for r_id, to cache it under: the record id (NCBI,
+    LRG), or the gene/transcript id with its version (Ensembl, its record is a region).
+    None if it is not the accession asked for.
     """
-    if annotations.get("id", "").startswith(r_id + "."):
-        return annotations["id"]
+    accession = parse_reference_id(r_id)["accession"].upper()
+    record_id = annotations.get("id", "")
+    if parse_reference_id(record_id)["accession"].upper() == accession:
+        return record_id
     for gene in annotations.get("features", []):
         for feature in [gene] + gene.get("features", []):
             version = feature.get("qualifiers", {}).get("version")
-            if feature.get("id") == r_id and version:
-                return f"{r_id}.{version}"
+            if feature.get("id", "").upper() == accession and version:
+                return f"{feature['id']}.{version}"
 
 
 def _write_cache_file(path, content):
@@ -479,6 +496,8 @@ def get_reference_model_segmented(
     descendants=True,
     timeout=DEFAULT_TIMEOUT,
 ):
+    reference_id = _checked_id(reference_id)
+
     def _get_from_api_cache():
         api_url = cache_url()
         # Only with a feature: without one, the cache API returns no sequence.

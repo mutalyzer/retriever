@@ -16,6 +16,7 @@ from mutalyzer_retriever.retriever import (
     extract_feature_model,
     get_annotations_from_file_cache,
     get_from_file_cache,
+    get_overlap_models,
     get_reference_model,
     get_reference_model_segmented,
     retrieve_raw,
@@ -308,32 +309,39 @@ def _write_annotations(path, ref_id):
 @pytest.mark.parametrize(
     "r_id, annotations, link, cached",
     [
-        ("NM_032373", {"id": "NM_032373.5"}, True, "NM_032373.5"),
-        ("ENST00000269305", ENSEMBL_MODEL, True, "ENST00000269305.9"),
-        ("ENSG00000141510", ENSEMBL_MODEL, True, "ENSG00000141510.21"),
-        ("NM_032373.5", {"id": "NM_032373.5"}, True, None),
-        ("LRG_1", {"id": "LRG_1"}, True, None),
-        ("NM_032373", {"id": "NM_032373.5"}, None, None),
+        # Under the id retrieved; with links, the unversioned id asked points to it.
+        ("NM_032373", {"id": "NM_032373.5"}, True,
+         {"NM_032373.5": None, "NM_032373": "NM_032373.5"}),
+        ("NM_032373", {"id": "NM_032373.5"}, None, {"NM_032373.5": None}),
+        ("ENST00000269305", ENSEMBL_MODEL, True,
+         {"ENST00000269305.9": None, "ENST00000269305": "ENST00000269305.9"}),
+        ("ENSG00000141510", ENSEMBL_MODEL, True,
+         {"ENSG00000141510.21": None, "ENSG00000141510": "ENSG00000141510.21"}),
+        ("ENST00000269305.9", ENSEMBL_MODEL, None, {"ENST00000269305.9": None}),
+        ("NM_032373.5", {"id": "NM_032373.5"}, True, {"NM_032373.5": None}),
+        ("LRG_1", {"id": "LRG_1"}, True, {"LRG_1": None}),
+        ("ab009973.1", {"id": "AB009973.1"}, None, {"AB009973.1": None}),
+        # Another version than the one asked: no alias.
+        ("NM_032373.4", {"id": "NM_032373.5"}, True, {"NM_032373.5": None}),
+        # Not the accession asked: not cached.
+        ("NM_032373", {"id": "NC_000001.11"}, True, {}),
     ],
 )
-def test_file_cache_link_unversioned(
-    monkeypatch, tmp_path, r_id, annotations, link, cached
-):
+def test_file_cache_retrieved_id(monkeypatch, tmp_path, r_id, annotations, link, cached):
     _file_cache(monkeypatch, tmp_path, annotations, link)
 
     get_reference_model(r_id)
 
-    for extension in (".annotations", ".sequence"):
-        requested = tmp_path / (r_id + extension)
-        assert requested.is_file()
-        if cached:
-            assert requested.is_symlink()
-            assert os.readlink(requested) == cached + extension
-        else:
-            assert not requested.is_symlink()
+    extensions = (".annotations", ".sequence")
     assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
-        n + e for n in {r_id, cached or r_id} for e in (".annotations", ".sequence")
+        name + extension for name in cached for extension in extensions
     )
+    for name, target in cached.items():
+        for extension in extensions:
+            path = tmp_path / (name + extension)
+            assert (os.readlink(path) if path.is_symlink() else None) == (
+                target and target + extension
+            )
 
 
 @pytest.mark.parametrize("with_sequence", [True, False])
@@ -411,21 +419,23 @@ def test_file_cache_alias_sequence_of_the_same_version(monkeypatch, tmp_path):
     }
 
 
-def test_file_cache_unversioned_partial_rewritten(monkeypatch, tmp_path):
+def test_file_cache_unversioned_file_left(monkeypatch, tmp_path):
     _file_cache(monkeypatch, tmp_path, {"id": "NC_000011.10"}, seq="AAAA")
-    # An older version, fetched once without a version, its sequence missing.
+    # An older version, cached once under the id asked, its sequence missing.
     _write_annotations(tmp_path / "NC_000011.annotations", "NC_000011.9")
 
     model = get_reference_model("NC_000011")
 
     assert model["annotations"] == {"id": "NC_000011.10"}
-    written = json.loads((tmp_path / "NC_000011.annotations").read_text())
-    assert written == {"id": "NC_000011.10"}
-    # Read again from the cache, not the annotations read before they were rewritten.
+    assert json.loads((tmp_path / "NC_000011.annotations").read_text()) == {
+        "id": "NC_000011.9"
+    }
+    assert (tmp_path / "NC_000011.10.sequence").read_text() == "AAAA"
+    # Not the annotations read before: the retrieved version again.
     assert get_reference_model("NC_000011") == model
 
 
-def test_file_cache_unversioned_alias_replaced(monkeypatch, tmp_path):
+def test_file_cache_unversioned_alias_left(monkeypatch, tmp_path):
     _file_cache(monkeypatch, tmp_path, {"id": "NC_000011.10"}, seq="AAAA")
     # An alias of an earlier run with links, its sequence missing.
     _write_annotations(tmp_path / "NC_000011.9.annotations", "NC_000011.9")
@@ -435,7 +445,84 @@ def test_file_cache_unversioned_alias_replaced(monkeypatch, tmp_path):
 
     older = json.loads((tmp_path / "NC_000011.9.annotations").read_text())
     assert older == {"id": "NC_000011.9"}
-    assert not (tmp_path / "NC_000011.annotations").is_symlink()
     assert sorted(p.name for p in tmp_path.iterdir()) == [
-        "NC_000011.9.annotations", "NC_000011.annotations", "NC_000011.sequence"
+        "NC_000011.10.annotations",
+        "NC_000011.10.sequence",
+        "NC_000011.9.annotations",
+        "NC_000011.annotations",
     ]
+
+
+@pytest.mark.parametrize(
+    "reference_id, asked",
+    [
+        # Ensembl ids as given, for now (see _checked_id).
+        ("enst00000269305.9", "enst00000269305.9"),
+        ("Nm_032373", "NM_032373"),
+        ("lrg_1", "LRG_1"),
+        ("ab009973.1", "AB009973.1"),
+        ("u12345", "U12345"),
+        ("aekp01000001", "AEKP01000001"),
+        # Not a known id: as it is.
+        ("zz_123", "zz_123"),
+        ("tp53", "tp53"),
+    ],
+)
+def test_retrieve_raw_known_id_case(monkeypatch, reference_id, asked):
+    fetched = []
+
+    def fetch(reference_id, *args):
+        fetched.append(reference_id)
+        return "content", "gff3", "ncbi"
+
+    monkeypatch.setattr("mutalyzer_retriever.retriever._fetch_unknown_source", fetch)
+    retrieve_raw(reference_id)
+    assert fetched == [asked]
+
+
+def test_file_cache_known_id_case(monkeypatch, tmp_path):
+    _file_cache(monkeypatch, tmp_path, {"id": "NM_032373.5"})
+
+    assert get_reference_model("nm_032373.5")["annotations"] == {"id": "NM_032373.5"}
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "NM_032373.5.annotations", "NM_032373.5.sequence"
+    ]
+    # Read from the cache, also when asked in another case.
+    monkeypatch.setattr("mutalyzer_retriever.retriever.retrieve_model", None)
+    assert get_reference_model("Nm_032373.5")["annotations"] == {"id": "NM_032373.5"}
+
+
+def test_segmented_and_overlap_known_id_case(monkeypatch):
+    urls = []
+
+    def get(url, params, timeout):
+        urls.append(url)
+        return _Response(200, '{"id": "NC_000011.10"}')
+
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_url", lambda: "http://cache")
+    monkeypatch.setattr("mutalyzer_retriever.retriever.requests.get", get)
+
+    get_reference_model_segmented("nc_000011.10", "NM_003002.4")
+    get_overlap_models("nc_000011.10", 1, 2)
+    assert urls == [
+        "http://cache/reference_model_segmented/NC_000011.10",
+        "http://cache/overlap/NC_000011.10",
+    ]
+
+
+@pytest.mark.parametrize(
+    "function",
+    [
+        get_reference_model,
+        get_reference_model_segmented,
+        lambda r_id: get_overlap_models(r_id, 1, 2),
+        retrieve_raw,
+    ],
+)
+def test_invalid_reference_id_checked_first(monkeypatch, function):
+    # Before any cache lookup or parsing of the id.
+    retriever = "mutalyzer_retriever.retriever"
+    monkeypatch.setattr(f"{retriever}.cache_url", lambda: "http://cache")
+    monkeypatch.setattr(f"{retriever}.requests.get", None)
+    with pytest.raises(InvalidReferenceId):
+        function("NM_000088.²")

@@ -6,6 +6,7 @@ import requests
 
 from mutalyzer_retriever.client import EnsemblClient, NCBIClient, NCBIEutilsClient
 from mutalyzer_retriever.configuration import DEFAULT_TIMEOUT, cache_url
+from mutalyzer_retriever.ids import parse_reference_id
 from mutalyzer_retriever.parsers import datasets, ensembl_gene_lookup
 from mutalyzer_retriever.request import RequestErrors, request
 from mutalyzer_retriever.util import (
@@ -722,90 +723,6 @@ def _get_related_by_ncbi_id(accession, moltype, locations):
     return related
 
 
-def parse_ensembl_id(seq_id):
-    """
-    Parse a sequence id to determine its source and molecule type.
-    Args:
-        seq_id (str): The sequence ID string to parse.
-    Returns:
-        tuple:
-            - DataSource.ENSEMBL (enum): if the sequence id is in the format of
-            a recognised ENSEMBL accession
-            - moltype (str): One of 'dna', 'rna', 'protein' and others.
-        Returns (DataSource.ENSEMBL, MoleculeType.UNKNOWN) if format is invalid or not supported.
-        Returns (None, None) is it is not from Ensembl.
-    """
-    # Ensembl declares its identifiers should be in the form of
-    # ENS[species prefix][feature type prefix][a unique eleven digit number]
-    # See at https://www.ensembl.org/info/genome/stable_ids/index.html
-
-    if not seq_id.startswith("ENS"):
-        return None, None
-    ensembl_feature_map = {
-        "E": "exon",
-        "FM": "protein family",
-        "G": "dna",
-        "GT": "gene tree",
-        "P": "protein",
-        "R": "regulatory feature",
-        "T": "rna",
-    }
-    ensembl_pattern = re.compile(
-        r"^ENS[A-Z]*?(FM|GT|G|T|P|R|E)\d{11}(?:\.\d+)?$"
-    )
-    match = ensembl_pattern.match(seq_id)
-    if match:
-        prefix = match.group(1)
-        moltype = ensembl_feature_map.get(prefix, MoleculeType.UNKNOWN)
-        return DataSource.ENSEMBL, moltype
-    return DataSource.ENSEMBL, MoleculeType.UNKNOWN
-
-
-def parse_ncbi_id(seq_id):
-    """
-    Parse a sequence id to determine its source and molecule type.
-    Args:
-        seq_id (str): The sequence ID string to parse.
-    Returns:
-        tuple:
-            - DataSource.NCBI (enum): if the sequence id is in the format of
-            a recognised NCBI RefSeq accession
-            - moltype (str): One of 'dna', 'rna', 'protein' or unknown.
-        Returns (None, None) if the sequence ID does not match RefSeq format.
-    """
-
-    # NCBI RefSeq prefix history:
-    # https://www.ncbi.nlm.nih.gov/books/NBK21091/table/
-    # ch18.T.refseq_accession_numbers_and_mole/?report=objectonly
-    refseq_moltype_map = {
-        # DNA
-        "AC": "dna",
-        "NC": "dna",
-        "NG": "dna",
-        "NT": "dna",
-        "NW": "dna",
-        "NZ": "dna",
-        # RNA
-        "NM": "rna",
-        "XM": "rna",
-        "NR": "rna",
-        "XR": "rna",
-        # Protein
-        "NP": "protein",
-        "YP": "protein",
-        "XP": "protein",
-        "WP": "protein",
-        "AP": "protein",
-    }
-    refseq_pattern = re.compile(r"^([A-Z]{2})_\d+(?:\.\d+)?$")
-    match = refseq_pattern.match(seq_id)
-    if match:
-        prefix = match.group(1)
-        moltype = refseq_moltype_map.get(prefix, "unknown")
-        return DataSource.NCBI, moltype
-    return None, None
-
-
 def detect_sequence_source(seq_id):
     """
     Detects the source and molecular type of a sequence ID.
@@ -815,14 +732,11 @@ def detect_sequence_source(seq_id):
                 source: DataSource.ENSEMBL, DataSource.NCBI, or DataSource.OTHER.
                 moltype: MoleculeType.DNA, MoleculeType.RNA, MoleculeType.PROTEIN, MoleculeType.UNKNOWN.
     """
-    source, moltype = parse_ensembl_id(seq_id)
-    if source:
-        return source, moltype
-
-    source, moltype = parse_ncbi_id(seq_id)
-    if source:
-        return source, moltype
-
+    parsed = parse_reference_id(seq_id)
+    if parsed["type"] == "ensembl":
+        return DataSource.ENSEMBL, parsed["moltype"]
+    if parsed["type"] == "refseq":
+        return DataSource.NCBI, parsed["moltype"]
     return DataSource.OTHER, MoleculeType.UNKNOWN
 
 

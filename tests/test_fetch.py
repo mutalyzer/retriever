@@ -317,3 +317,17 @@ def test_ensembl_fetch_json_timeout(monkeypatch):
 
     with pytest.raises(ConnectionError):
         fetch_json("ENST00000257430", 4, "https://tark.ensembl.org/api")
+
+
+@pytest.mark.parametrize(
+    "reference_id, expected",
+    [
+        ("ENST00000269305.9", ("ENST00000269305", 9)),
+        ("ENSG00000141510", ("ENSG00000141510", None)),
+        # Not as Ensembl gives them: refused, the retrieval fails as not found.
+        ("enst00000269305.9", (None, None)),
+        ("NM_000088.4", (None, None)),
+    ],
+)
+def test_ensembl_id_and_version(reference_id, expected):
+    assert ensembl._get_id_and_version(reference_id) == expected

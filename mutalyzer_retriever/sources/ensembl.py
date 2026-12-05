@@ -3,6 +3,7 @@ import json
 import requests
 
 from ..configuration import DEFAULT_TIMEOUT, settings
+from ..ids import parse_reference_id
 from ..request import Http400, RequestErrors, request
 from ..util import f_e
 
@@ -73,19 +74,11 @@ def _get_reference_information(reference_id, api_base, timeout=DEFAULT_TIMEOUT):
 
 
 def _get_id_and_version(reference_id):
-    r_id = None
-    r_version = None
-    if reference_id.startswith("ENS"):
-        if (
-            "." in reference_id
-            and len(reference_id.split(".")) == 2
-            and reference_id.split(".")[1].isdigit()
-        ):
-            r_id, r_version = reference_id.split(".")
-            r_version = int(r_version)
-        else:
-            r_id = reference_id
-    return r_id, r_version
+    parsed = parse_reference_id(reference_id)
+    # Only as Ensembl gives them (see retriever._checked_id).
+    if parsed["type"] != "ensembl" or parsed["id"] != reference_id:
+        return None, None
+    return parsed["accession"], parsed["version"]
 
 
 def fetch_json(
