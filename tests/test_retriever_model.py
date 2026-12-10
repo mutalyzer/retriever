@@ -181,3 +181,33 @@ def test_sequence_mismatch_details_with_a_comma():
     ]) + "\n"
     mrna = parse(gff3, sequence_mismatch=True)["features"][0]["features"][0]
     assert mrna["qualifiers"]["sequence_mismatch_details"] == "alpha, beta"
+
+
+def _transcript_and_cds(strand, mrna_range, cds_lines):
+    """A gene with one mRNA and its CDS slices, as NCBI writes a partial placement."""
+    content = (
+        "##gff-version 3\n"
+        "##sequence-region NC_1.1 1 1000\n"
+        "NC_1.1\tRefSeq\tregion\t1\t1000\t.\t+\t.\tID=NC_1.1:1..1000;gbkey=Src\n"
+        f"NC_1.1\tBestRefSeq\tgene\t101\t900\t.\t{strand}\t.\tID=gene-G;Name=G;gbkey=Gene\n"
+        f"NC_1.1\tBestRefSeq\tmRNA\t101\t900\t.\t{strand}\t.\tID=rna-NM_1.1;Parent=gene-G;"
+        f"gbkey=mRNA;transcript_id=NM_1.1;partial=true{mrna_range}\n"
+    )
+    for start, end, phase, cds_range in cds_lines:
+        content += (
+            f"NC_1.1\tBestRefSeq\texon\t{start}\t{end}\t.\t{strand}\t.\tParent=rna-NM_1.1;gbkey=mRNA\n"
+            f"NC_1.1\tBestRefSeq\tCDS\t{start}\t{end}\t.\t{strand}\t{phase}\tID=cds-NP_1.1;"
+            f"Parent=rna-NM_1.1;gbkey=CDS;protein_id=NP_1.1;partial=true{cds_range}\n"
+        )
+    mrna = parse(content)["features"][0]["features"][0]
+    cds = [f for f in mrna["features"] if f["type"] == "CDS"][0]
+    return mrna.get("qualifiers", {}), cds.get("qualifiers", {})
+
+
+def test_partial():
+    # As NM_053005.5 on NC_000011.10: the 5' end (highest position) is missing.
+    mrna, cds = _transcript_and_cds(
+        "-", ";end_range=900,.",
+        [(101, 300, "1", ""), (701, 900, "2", ";end_range=900,.")],
+    )
+    assert mrna["partial"] is True and cds["partial"] is True

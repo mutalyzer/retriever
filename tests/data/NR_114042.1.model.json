@@ -55,6 +55,7 @@
           }
         ],
         "qualifiers": {
+          "partial": true,
           "biotype": "rRNA"
         }
       }

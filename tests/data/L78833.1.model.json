@@ -843,7 +843,10 @@
               },
               "strand": -1
             },
-            "id": "AAC37597.1"
+            "id": "AAC37597.1",
+            "qualifiers": {
+              "partial": true
+            }
           }
         ]
       }

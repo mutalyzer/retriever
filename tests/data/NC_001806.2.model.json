@@ -54,6 +54,7 @@
             },
             "id": "HHV1gp00s01",
             "qualifiers": {
+              "partial": true,
               "biotype": "ncRNA"
             },
             "features": [

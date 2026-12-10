@@ -114,6 +114,7 @@ QUALIFIERS = {
         "exception": "exception",
         "transl_table": "translation_table",
         "pseudo": "pseudo",
+        "partial": "partial",
     },
     # exception/Note: NCBI marks a placement that differs from the transcript record,
     # e.g. "annotated by transcript or proteomic data" + "The RefSeq transcript has 2 substitutions".
@@ -124,6 +125,7 @@ QUALIFIERS = {
         "tag": "tag",
         "exception": "exception",
         "Note": "note",
+        "partial": "partial",
     },
     "transcript": {
         "version": "version",
@@ -133,6 +135,7 @@ QUALIFIERS = {
         "gbkey": "gbkey",  # mostly for NCBI
         "exception": "exception",
         "Note": "note",
+        "partial": "partial",
     },
     # Biotype from Ensembl, e.g., Mt_tRNA, lncRNA, processed_transcript.
     **{
@@ -142,6 +145,7 @@ QUALIFIERS = {
             "biotype": "biotype",
             "exception": "exception",
             "Note": "note",
+            "partial": "partial",
         }
         for t in NCRNA_TYPES
     },
@@ -262,6 +266,7 @@ def _add_split_cds_exons(features):
             continue
         strand = cdses[0]["location"].get("strand")
         cds = cdses[0]
+        _combine_partial(cds, cdses)
         cds["location"] = make_location(slices[0][0], slices[-1][1], strand)
         _combine_translation_exceptions(cds, cdses)
         exons = [c for c in children if c["type"] == "exon"]
@@ -280,6 +285,12 @@ def _add_split_cds_exons(features):
             ]
         others = [c for c in children if c["type"] not in ("CDS", "exon")]
         gene["features"] = others + exons + [cds]
+
+
+def _combine_partial(cds, cdses):
+    """Mark `cds` partial if any of its `cdses` slices is."""
+    if any((c.get("qualifiers") or {}).get("partial") for c in cdses):
+        cds["qualifiers"] = {**(cds.get("qualifiers") or {}), "partial": True}
 
 
 def _combine_translation_exceptions(cds, cdses):
@@ -314,6 +325,7 @@ def _combine_cdses(mrna):
     positions = sorted(positions)
     for feature in mrna["features"]:
         if feature["type"] == "CDS":
+            _combine_partial(feature, cdses)
             feature["location"]["start"]["position"] = positions[0]
             feature["location"]["end"]["position"] = positions[-1]
             _combine_translation_exceptions(feature, cdses)
@@ -354,6 +366,8 @@ def _extract_special_qualifiers(qs):
     for q in qs:
         if q == "translation_exception":
             qs[q] = {"exceptions": _extract_translation_exception(qs[q])}
+    if "partial" in qs:
+        qs["partial"] = qs["partial"] == "true"
 
 
 def _get_qualifiers(feature):

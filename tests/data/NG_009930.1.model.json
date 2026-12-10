@@ -372,6 +372,7 @@
             },
             "id": "NM_001099625.2",
             "qualifiers": {
+              "partial": true,
               "tag": [
                 "MANE Select"
               ]
@@ -410,6 +411,9 @@
               "strand": 1
             },
             "id": "NM_001099627.2",
+            "qualifiers": {
+              "partial": true
+            },
             "features": [
               {
                 "type": "exon",
@@ -444,6 +448,9 @@
               "strand": 1
             },
             "id": "NM_019557.6",
+            "qualifiers": {
+              "partial": true
+            },
             "features": [
               {
                 "type": "exon",
@@ -500,6 +507,7 @@
             },
             "id": "NR_024498.1",
             "qualifiers": {
+              "partial": true,
               "biotype": "lnc_RNA"
             },
             "features": [

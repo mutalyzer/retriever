@@ -61,6 +61,9 @@
               "strand": 1
             },
             "id": "NM_001975.3",
+            "qualifiers": {
+              "partial": true
+            },
             "features": [
               {
                 "type": "exon",
@@ -158,7 +161,8 @@
                 },
                 "id": "NP_001966.1",
                 "qualifiers": {
-                  "exception": "annotated by transcript or proteomic data"
+                  "exception": "annotated by transcript or proteomic data",
+                  "partial": true
                 }
               }
             ]
@@ -430,6 +434,7 @@
             "id": "NR_126035.2",
             "qualifiers": {
               "gbkey": "misc_RNA",
+              "partial": true,
               "biotype": "misc_RNA"
             },
             "features": [
@@ -466,6 +471,9 @@
               "strand": 1
             },
             "id": "NM_001301836.2",
+            "qualifiers": {
+              "partial": true
+            },
             "features": [
               {
                 "type": "exon",
@@ -499,7 +507,8 @@
                 },
                 "id": "NP_001288765.1",
                 "qualifiers": {
-                  "exception": "annotated by transcript or proteomic data"
+                  "exception": "annotated by transcript or proteomic data",
+                  "partial": true
                 }
               }
             ]
@@ -519,6 +528,9 @@
               "strand": 1
             },
             "id": "NM_001301834.1",
+            "qualifiers": {
+              "partial": true
+            },
             "features": [
               {
                 "type": "exon",
@@ -568,7 +580,8 @@
                 },
                 "id": "NP_001288763.1",
                 "qualifiers": {
-                  "exception": "annotated by transcript or proteomic data"
+                  "exception": "annotated by transcript or proteomic data",
+                  "partial": true
                 }
               }
             ]
@@ -588,6 +601,9 @@
               "strand": 1
             },
             "id": "NM_138425.4",
+            "qualifiers": {
+              "partial": true
+            },
             "features": [
               {
                 "type": "exon",
@@ -621,7 +637,8 @@
                 },
                 "id": "NP_612434.1",
                 "qualifiers": {
-                  "exception": "annotated by transcript or proteomic data"
+                  "exception": "annotated by transcript or proteomic data",
+                  "partial": true
                 }
               }
             ]
@@ -641,6 +658,9 @@
               "strand": 1
             },
             "id": "NM_001301837.2",
+            "qualifiers": {
+              "partial": true
+            },
             "features": [
               {
                 "type": "exon",
@@ -674,7 +694,8 @@
                 },
                 "id": "NP_001288766.1",
                 "qualifiers": {
-                  "exception": "annotated by transcript or proteomic data"
+                  "exception": "annotated by transcript or proteomic data",
+                  "partial": true
                 }
               }
             ]
@@ -694,6 +715,9 @@
               "strand": 1
             },
             "id": "NM_001301838.2",
+            "qualifiers": {
+              "partial": true
+            },
             "features": [
               {
                 "type": "exon",
