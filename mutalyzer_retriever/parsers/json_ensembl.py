@@ -69,6 +69,8 @@ def _transcript(tark_transcript, exon_features, translation_feature):
         "version": str(tark_transcript["stable_id_version"]),
         "tag": ["basic"],
     }
+    if tark_transcript.get("mane_transcript_type"):
+        transcript["qualifiers"]["tag"].append(tark_transcript["mane_transcript_type"])
     transcript["features"] = exon_features + translation_feature
     return [transcript]
 

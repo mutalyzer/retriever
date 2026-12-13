@@ -53,7 +53,8 @@
             "qualifiers": {
               "assembly_name": "GRCh38",
               "tag": [
-                "basic"
+                "basic",
+                "MANE SELECT"
               ],
               "version": "10"
             },

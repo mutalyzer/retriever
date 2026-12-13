@@ -173,6 +173,7 @@ references = {
             "ENST00000383925.1",
             "ENST00000383925",
             "ENST00000304494",
+            # MANE Select in Tark: its mane_transcript_type as a tag.
             "ENST00000304494.10",
         ]
     },
