@@ -20,6 +20,13 @@ from .configuration import (
 from .ids import parse_reference_id
 from .parsers import json_ensembl
 from .parsers.gff3 import GFF3ParseError
+from .reference import (
+    get_assembly_id,
+    get_gene_references_index,
+    get_reference_in_assembly,
+    get_transcript_references_index,
+    get_transcript_versions_from_index,
+)
 from .sources import ensembl, lrg, ncbi
 
 
@@ -546,20 +553,65 @@ def get_chromosome_from_selector(assembly_id, selector_id, timeout=DEFAULT_TIMEO
             return json.loads(response.text)["id"]
         except Exception:
             return None
+    references = (
+        get_transcript_references_index().get(selector_id)
+        or get_gene_references_index().get(selector_id)
+    )
+    if references and get_assembly_id(assembly_id):
+        return get_reference_in_assembly(references, assembly_id)
     return None
+
+
+def _get_references_from_api_cache(url, timeout):
+    """A references list from the cache API, empty if it cannot be retrieved."""
+    try:
+        response = requests.get(url, timeout=timeout)
+        response.raise_for_status()
+        return json.loads(response.text)
+    except Exception:
+        return []
+
+
+def get_transcript_references(transcript_id, timeout=DEFAULT_TIMEOUT):
+    """
+    The references a transcript is annotated on (see reference.get_transcript_references_index),
+    from the cache API if set, else from the local index; empty if unknown.
+    """
+    api_url = cache_url()
+    if api_url:
+        return _get_references_from_api_cache(f"{api_url}/transcript_references/{transcript_id}", timeout)
+    return get_transcript_references_index().get(transcript_id, [])
+
+
+def get_gene_references(gene, timeout=DEFAULT_TIMEOUT):
+    """
+    The references a gene is annotated on (see reference.get_gene_references_index), from the
+    cache API if set, else from the local index; empty if unknown.
+    """
+    api_url = cache_url()
+    if api_url:
+        return _get_references_from_api_cache(f"{api_url}/gene_references/{gene}", timeout)
+    return get_gene_references_index().get(gene, [])
+
+
+def get_transcript_versions(transcript_id, timeout=DEFAULT_TIMEOUT):
+    """
+    The versions of the accession of a transcript, oldest first, with their references (see
+    reference.get_transcript_versions_from_index), from the cache API if set, else from the local index.
+    """
+    api_url = cache_url()
+    if api_url:
+        return _get_references_from_api_cache(f"{api_url}/transcript_versions/{transcript_id}", timeout)
+    return get_transcript_versions_from_index(transcript_id)
 
 
 def get_gene_suggestions(gene, timeout=DEFAULT_TIMEOUT):
-    api_url = cache_url()
-    if api_url:
-        url = f"{api_url}/gene_suggestions/{gene}"
-        try:
-            response = requests.get(url, timeout=timeout)
-            response.raise_for_status()
-            return json.loads(response.text)
-        except Exception:
-            return None
-    return None
+    """The transcripts of a gene per reference, None if unknown (as used by Mutalyzer <= 3.1)."""
+    suggestions = {}
+    for reference in get_gene_references(gene, timeout):
+        # Separate loci on one reference (e.g., CNTNAP3B on NC_000009.11): all their transcripts.
+        suggestions.setdefault(reference["id"], []).extend(reference["transcripts"])
+    return suggestions or None
 
 
 def extract_feature_model(

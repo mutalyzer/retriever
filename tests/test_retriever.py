@@ -15,10 +15,15 @@ from mutalyzer_retriever.retriever import (
     _raise_error,
     extract_feature_model,
     get_annotations_from_file_cache,
+    get_chromosome_from_selector,
     get_from_file_cache,
+    get_gene_references,
+    get_gene_suggestions,
     get_overlap_models,
     get_reference_model,
     get_reference_model_segmented,
+    get_transcript_references,
+    get_transcript_versions,
     retrieve_raw,
 )
 
@@ -490,6 +495,98 @@ def test_file_cache_known_id_case(monkeypatch, tmp_path):
     # Read from the cache, also when asked in another case.
     monkeypatch.setattr("mutalyzer_retriever.retriever.retrieve_model", None)
     assert get_reference_model("Nm_032373.5")["annotations"] == {"id": "NM_032373.5"}
+
+
+def test_get_transcript_references_api_cache(monkeypatch):
+    urls = []
+    responses = [_Response(200, '[{"id": "NW_017363817.1", "assemblies": ["GRCh38"]}]'), _Response(500, "")]
+
+    def get(url, timeout):
+        urls.append(url)
+        return responses.pop(0)
+
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_url", lambda: "http://cache")
+    monkeypatch.setattr("mutalyzer_retriever.retriever.requests.get", get)
+    # The local index is not read when the cache API is set.
+    monkeypatch.setattr("mutalyzer_retriever.retriever.get_transcript_references_index", None)
+
+    assert get_transcript_references("NM_182705.3") == [{"id": "NW_017363817.1", "assemblies": ["GRCh38"]}]
+    assert get_transcript_references("NM_182705.3") == []
+    assert urls == ["http://cache/transcript_references/NM_182705.3"] * 2
+
+
+def test_get_gene_references_api_cache(monkeypatch):
+    urls = []
+    references = [{"id": "NC_000011.10", "assemblies": ["GRCh38"], "transcripts": [{"id": "NM_003002.4"}]}]
+    responses = [_Response(200, json.dumps(references)), _Response(500, "")]
+
+    def get(url, timeout):
+        urls.append(url)
+        return responses.pop(0)
+
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_url", lambda: "http://cache")
+    monkeypatch.setattr("mutalyzer_retriever.retriever.requests.get", get)
+    monkeypatch.setattr("mutalyzer_retriever.retriever.get_gene_references_index", None)
+
+    assert get_gene_references("SDHD") == references
+    assert get_gene_references("SDHD") == []
+    assert urls == ["http://cache/gene_references/SDHD"] * 2
+
+
+def test_get_chromosome_from_selector_local(monkeypatch):
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_url", lambda: None)
+    monkeypatch.setattr(
+        "mutalyzer_retriever.retriever.get_transcript_references_index",
+        lambda: {"NM_182705.3": [{"id": "NW_017363817.1", "assemblies": ["GRCh38"]}]},
+    )
+    monkeypatch.setattr(
+        "mutalyzer_retriever.retriever.get_gene_references_index",
+        lambda: {"RFLNB": [{"id": "NC_000017.11", "assemblies": ["GRCh38"], "transcripts": []}]},
+    )
+    assert get_chromosome_from_selector("GRCH38", "NM_182705.3") == "NW_017363817.1"
+    assert get_chromosome_from_selector("GRCH37", "NM_182705.3") is None
+    assert get_chromosome_from_selector("GRCH38", "RFLNB") == "NC_000017.11"
+    assert get_chromosome_from_selector("GRCH38", "HGNC:1") is None  # needs the cache API
+
+
+def test_get_transcript_versions_api_cache(monkeypatch):
+    urls = []
+    versions = [{"id": "NM_003002.3", "references": []}, {"id": "NM_003002.4", "references": []}]
+
+    def get(url, timeout):
+        urls.append(url)
+        return _Response(200, json.dumps(versions))
+
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_url", lambda: "http://cache")
+    monkeypatch.setattr("mutalyzer_retriever.retriever.requests.get", get)
+    monkeypatch.setattr("mutalyzer_retriever.retriever.get_transcript_versions_from_index", None)
+
+    assert get_transcript_versions("NM_003002.3") == versions
+    assert urls == ["http://cache/transcript_versions/NM_003002.3"]
+
+
+def test_get_gene_suggestions_local(monkeypatch):
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_url", lambda: None)
+    transcripts = [{"id": "NM_003002.4", "tag": "MANE Select"}]
+    monkeypatch.setattr(
+        "mutalyzer_retriever.retriever.get_gene_references_index",
+        lambda: {"SDHD": [{"id": "NC_000011.10", "assemblies": ["GRCh38"], "transcripts": transcripts}]},
+    )
+    assert get_gene_suggestions("SDHD") == {"NC_000011.10": transcripts}
+    assert get_gene_suggestions("XYZ") is None
+
+
+def test_get_gene_suggestions_separate_loci(monkeypatch):
+    # CNTNAP3B has two loci on NC_000009.11: the transcripts of both.
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_url", lambda: None)
+    monkeypatch.setattr(
+        "mutalyzer_retriever.retriever.get_gene_references_index",
+        lambda: {"CNTNAP3B": [
+            {"id": "NC_000009.11", "assemblies": ["GRCh37"], "transcripts": [{"id": "NM_001201380.3"}]},
+            {"id": "NC_000009.11", "assemblies": ["GRCh37"], "transcripts": [{"id": "NM_001201380.2"}]}]},
+    )
+    assert get_gene_suggestions("CNTNAP3B") == {
+        "NC_000009.11": [{"id": "NM_001201380.3"}, {"id": "NM_001201380.2"}]}
 
 
 def test_segmented_and_overlap_known_id_case(monkeypatch):
