@@ -158,6 +158,14 @@ def get_assembly_id(assembly_id):
     return None
 
 
+def get_assembly_order(assembly_id):
+    """
+    The position of an assembly in ASSEMBLIES (T2T, GRCh38, GRCh37), unknown ones last.
+    """
+    assembly_id = get_assembly_id(assembly_id)
+    return list(ASSEMBLIES).index(assembly_id) if assembly_id else len(ASSEMBLIES)
+
+
 def _resolve_in_assembly(assembly, name):
     """
     The sequence to use for a name in an assembly (see resolve_reference_id): chromosomes from the
@@ -216,6 +224,242 @@ def _chromosome_ids():
                 if sequence.get(key):
                     assembly_names[sequence[key].upper()] = (accession, name_type, sequence[key])
     return names
+
+
+def _get_index(name):
+    """The index file `name` in the MUTALYZER_ASSEMBLY_INDEX_DIR setting, else empty."""
+    if not settings.get("MUTALYZER_ASSEMBLY_INDEX_DIR"):
+        return {}
+    path = Path(settings["MUTALYZER_ASSEMBLY_INDEX_DIR"]) / name
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+@lru_cache
+def get_transcript_references_index():
+    """
+    The transcript references index in the MUTALYZER_ASSEMBLY_INDEX_DIR setting (see
+    ncbi_assemblies.write_references_indices), empty without it. Per transcript, a list
+    of {"id", "assemblies", "partial", "differences", "tag", "last_annotation_release"},
+    the last four only if present.
+    """
+    return _get_index("transcript_references.json")
+
+
+@lru_cache
+def get_gene_references_index():
+    """
+    The gene references index in the MUTALYZER_ASSEMBLY_INDEX_DIR setting (see
+    ncbi_assemblies.write_references_indices), empty without it. Per gene name, a list of
+    {"id", "assemblies", "transcripts"}.
+    """
+    return _get_index("gene_references.json")
+
+
+def _accession_version(transcript_id):
+    """E.g., ("NM_003002", 4) for NM_003002.4, and ("ATP6", 0) without a version."""
+    accession, dot, version = transcript_id.rpartition(".")
+    return (accession, int(version)) if dot and version.isdigit() else (transcript_id, 0)
+
+
+@lru_cache
+def _transcript_versions():
+    """The transcript ids of the transcript references index per accession."""
+    versions = {}
+    for transcript_id in get_transcript_references_index():
+        accession, _ = _accession_version(transcript_id)
+        versions.setdefault(accession, []).append(transcript_id)
+    return versions
+
+
+def get_transcript_versions_from_index(transcript_id):
+    """
+    The versions of the accession of a transcript in the transcript references index,
+    oldest first, each with its references. E.g., NM_003002.3 and NM_003002.4 for
+    NM_003002.3.
+    """
+    index = get_transcript_references_index()
+    accession, _ = _accession_version(transcript_id)
+    ids = _transcript_versions().get(accession, [])
+    return [
+        {"id": t, "references": index[t]}
+        for t in sorted(ids, key=lambda t: _accession_version(t)[1])
+    ]
+
+
+@lru_cache
+def _annotation_releases():
+    """
+    From the sequences indices in the MUTALYZER_ASSEMBLY_INDEX_DIR setting:
+    - the release names, {assembly_id: {freeze_date_id: name}}, e.g., "RS_2026_11";
+    - the assembly names, {assembly_id: {freeze_date_id: name}}, e.g., "GRCh38.p14";
+    - the newest release of each sequence, {accession: {assembly_id: freeze_date_id}}.
+    """
+    release_names, assembly_names, newest_releases = {}, {}, {}
+    if settings.get("MUTALYZER_ASSEMBLY_INDEX_DIR"):
+        directory = Path(settings["MUTALYZER_ASSEMBLY_INDEX_DIR"])
+        for path in directory.glob("*.sequences.json"):
+            index = json.loads(path.read_text(encoding="utf-8"))
+            assembly_id = index["assembly_id"]
+            release_names[assembly_id] = index.get("annotation_releases", {})
+            assembly_names[assembly_id] = index.get("releases", {})
+            for accession, sequence in index["sequences"].items():
+                releases = sequence.get("releases")
+                if not releases:
+                    continue
+                newest_releases.setdefault(accession, {})[assembly_id] = max(releases)
+    return release_names, assembly_names, newest_releases
+
+
+def get_last_annotation_release(qualifiers, newest):
+    """
+    The last release that annotates the transcript, for each assembly whose newest
+    release with the reference (`newest`, {assembly_id: freeze_date_id}) does not. None
+    if no release of that assembly did. Empty without a history.
+
+    E.g., {"GRCh38": "20250801"} for NM_000077.5 on NC_000009.12 (now NM_000077.6).
+    """
+    releases = (qualifiers.get("history") or {}).get("releases")
+    if not releases:
+        return {}
+    last_release = {}
+    for assembly_id, newest_release in newest.items():
+        if newest_release not in releases.get(assembly_id, []):
+            last_release[assembly_id] = max(releases.get(assembly_id, []), default=None)
+    return last_release
+
+
+def is_still_annotated(last_release, newest):
+    """
+    Whether the transcript is in the newest release of at least one assembly of the
+    reference. Also without a history.
+    """
+    # last_release only has the assemblies whose newest release does not annotate it.
+    return not last_release or any(a not in last_release for a in newest)
+
+
+def _release_names(names, newest, assemblies, last_release):
+    """
+    Per assembly, the name in `names` of the last release of the transcript, else of the
+    newest release of the reference (`newest`). Only the named ones.
+    """
+    releases = {}
+    for assembly_id in assemblies:
+        if assembly_id in (last_release or {}):
+            freeze_date_id = last_release[assembly_id]
+        else:
+            freeze_date_id = newest.get(assembly_id)
+        name = names.get(assembly_id, {}).get(freeze_date_id)
+        if name:
+            releases[assembly_id] = name
+    return releases
+
+
+def get_annotation_releases(reference_id, assemblies, last_annotation_release=None):
+    """
+    Per assembly, NCBI's name of the release that annotates the transcript on the
+    reference: its last one (see get_last_annotation_release), else the newest one.
+    E.g., {"GRCh38": "RS_2023_03"} for NM_182705.2 on NC_000017.11.
+    """
+    release_names, _, newest_releases = _annotation_releases()
+    newest = newest_releases.get(reference_id, {})
+    return _release_names(release_names, newest, assemblies, last_annotation_release)
+
+
+def get_annotation_assemblies(reference_id, assemblies, last_annotation_release=None):
+    """
+    Per assembly, the assembly name with its patch of that release (see
+    get_annotation_releases). E.g., {"GRCh38": "GRCh38.p14"}.
+    """
+    _, assembly_names, newest_releases = _annotation_releases()
+    newest = newest_releases.get(reference_id, {})
+    return _release_names(assembly_names, newest, assemblies, last_annotation_release)
+
+
+def get_transcript_annotation(reference_id, qualifiers):
+    """
+    The NCBI annotation of a transcript on an assembly sequence, from the history in its
+    qualifiers, as in the transcript references index: {"assemblies",
+    "last_annotation_release", "annotation_releases", "annotation_assemblies"}, the last
+    three only if present. Empty for other references (e.g., NG_, LRG, ENST).
+    """
+    release_names, assembly_names, newest_releases = _annotation_releases()
+    if reference_id not in newest_releases:
+        return {}
+    newest = newest_releases[reference_id]
+    annotation = {"assemblies": sorted(newest)}
+    last_release = get_last_annotation_release(qualifiers, newest)
+    if last_release:
+        annotation["last_annotation_release"] = last_release
+    for key, names in (
+        ("annotation_releases", release_names),
+        ("annotation_assemblies", assembly_names),
+    ):
+        named = _release_names(names, newest, annotation["assemblies"], last_release)
+        if named:
+            annotation[key] = named
+    return annotation
+
+
+def get_annotation_age(reference):
+    """
+    How old the annotation of a transcript in a references entry is:
+    - 0: in the newest release of the first assembly of the reference (see
+      get_assembly_order);
+    - 1: only in the newest release of another one (e.g., GRCh37 on a sequence also in
+      GRCh38);
+    - 2: only in older releases.
+    """
+    last_release = reference.get("last_annotation_release", {})
+    historical = {get_assembly_id(a) for a in last_release}
+    if not historical:
+        return 0
+    assemblies = {get_assembly_id(a) for a in reference.get("assemblies", [])}
+    current = assemblies - historical
+    if not current:
+        return 2
+    if min(assemblies, key=get_assembly_order) in current:
+        return 0
+    return 1
+
+
+def select_transcript_references(references, assembly_ids=(), exclude=None):
+    """
+    The references a transcript is not partial on, best first (see
+    get_transcript_references_index). Left out: `exclude`, and those with differences if
+    there are references without. Best first:
+    - in one of `assembly_ids`;
+    - newer annotation (see get_annotation_age);
+    - with a MANE tag;
+    - a chromosome.
+    """
+    non_partial = [r for r in references if r["id"] != exclude and not r.get("partial")]
+    return sorted(
+        [r for r in non_partial if "differences" not in r] or non_partial,
+        key=lambda r: (
+            not any(get_assembly_id(a) in assembly_ids for a in r["assemblies"]),
+            get_annotation_age(r),
+            not r.get("tag"),
+            not r["id"].startswith("NC_"),
+        ),
+    )
+
+
+def get_reference_in_assembly(references, assembly_id):
+    """
+    The reference to describe a transcript or gene on in the assembly: its chromosome, unless
+    the transcript is partial there and not on another sequence of the assembly (e.g., a
+    patch); for a gene only on other sequences (e.g., alt loci), the first of those.
+    """
+    assembly_id = get_assembly_id(assembly_id)
+    in_assembly = [
+        r for r in references if any(get_assembly_id(a) == assembly_id for a in r["assemblies"])
+    ]
+    chromosomes = [r for r in in_assembly if r["id"] in ASSEMBLIES[assembly_id].values()]
+    non_partial = [r for r in chromosomes if not r.get("partial")]
+    if non_partial:
+        return non_partial[0]["id"]
+    best = select_transcript_references(in_assembly, {assembly_id}) or chromosomes or in_assembly
+    return best[0]["id"] if best else None
 
 
 def _normalize_chromosome_name(name):

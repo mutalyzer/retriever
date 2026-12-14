@@ -7,13 +7,24 @@ from mutalyzer_retriever.configuration import settings
 from mutalyzer_retriever.reference import (
     ASSEMBLIES,
     ASSEMBLY_ORGANISMS,
+    _annotation_releases,
     _chromosome_ids,
+    _transcript_versions,
+    get_annotation_age,
+    get_annotation_assemblies,
+    get_annotation_releases,
     get_assembly_chromosome_accession,
     get_assembly_id,
+    get_assembly_order,
     get_chromosome_assembly,
     get_chromosome_options,
+    get_reference_in_assembly,
+    get_transcript_annotation,
+    get_transcript_versions_from_index,
     is_chromosome_name,
+    is_still_annotated,
     resolve_reference_id,
+    select_transcript_references,
 )
 
 
@@ -45,6 +56,24 @@ def test_get_assembly_id(assembly_id, expected):
     assert get_assembly_id(assembly_id) == expected
 
 
+@pytest.mark.parametrize(
+    "assembly_id,expected",
+    [
+        ("T2T", 0),
+        ("T2T-CHM13v2.0", 0),
+        ("GRCh38", 1),
+        ("hg38", 1),
+        ("GRCh37", 2),
+        ("hg19", 2),
+        # Unknown ones last.
+        ("hg18", 3),
+        (None, 3),
+    ],
+)
+def test_get_assembly_order(assembly_id, expected):
+    assert get_assembly_order(assembly_id) == expected
+
+
 @pytest.fixture
 def assembly_index(monkeypatch):
     """The sequences indices in tests/data (trimmed GRCh37 and GRCh38)."""
@@ -74,6 +103,270 @@ def assembly_index(monkeypatch):
 )
 def test_get_assembly_chromosome_accession_indexed(assembly_index, assembly_id, name, expected):
     assert get_assembly_chromosome_accession(assembly_id, name) == expected
+
+
+# NM_182705.3 (RFLNB): partial on the GRCh37 and GRCh38 chromosomes, complete on a GRCh38
+# patch.
+RFLNB = [
+    {
+        "id": "NC_000017.10",
+        "assemblies": ["GRCh37"],
+        "partial": True,
+        "differences": "90% coverage",
+    },
+    {
+        "id": "NC_000017.11",
+        "assemblies": ["GRCh38"],
+        "partial": True,
+        "differences": "90% coverage",
+    },
+    {
+        "id": "NC_060941.1",
+        "assemblies": ["T2T-CHM13v2"],
+        "differences": "7 substitutions",
+    },
+    {
+        "id": "NW_003315951.1",
+        "assemblies": ["GRCh37"],
+        "partial": True,
+        "differences": "90% coverage",
+    },
+    {"id": "NW_017363817.1", "assemblies": ["GRCh38"], "tag": "MANE Select"},
+]
+TP53 = [
+    {"id": "NC_000017.10", "assemblies": ["GRCh37"]},
+    {"id": "NC_000017.11", "assemblies": ["GRCh38"], "tag": "MANE Select"},
+    # Made up: the chromosome is kept.
+    {"id": "NW_017363817.1", "assemblies": ["GRCh38"]},
+]
+
+
+@pytest.mark.parametrize(
+    "references,assembly_id,expected",
+    [
+        (RFLNB, "GRCh38", "NW_017363817.1"),
+        (RFLNB, "hg38", "NW_017363817.1"),
+        (RFLNB, "GRCh37", "NC_000017.10"),  # complete nowhere in the assembly
+        (RFLNB, "T2T", "NC_060941.1"),
+        (TP53, "GRCh38", "NC_000017.11"),
+        (TP53, "T2T", None),
+        # On both chromosomes X and Y (pseudoautosomal), the complete one is used.
+        (
+            [
+                {"id": "NC_000023.11", "assemblies": ["GRCh38"], "partial": True},
+                {"id": "NC_000024.10", "assemblies": ["GRCh38"]},
+            ],
+            "GRCh38",
+            "NC_000024.10",
+        ),
+    ],
+)
+def test_get_reference_in_assembly(references, assembly_id, expected):
+    assert get_reference_in_assembly(references, assembly_id) == expected
+
+
+# The newest assembly of the references below is GRCh38.
+@pytest.mark.parametrize(
+    "reference,expected",
+    [
+        ({"id": "NC_000009.12", "assemblies": ["GRCh38"]}, 0),
+        # Replaced by NM_000077.6 in the newest GRCh38 release.
+        (
+            {
+                "id": "NC_000009.12",
+                "assemblies": ["GRCh38"],
+                "last_annotation_release": {"GRCh38": "20250801"},
+            },
+            2,
+        ),
+        # On a sequence of both assemblies: only in the newest GRCh37 release, or only
+        # not in it.
+        (
+            {
+                "id": "NC_012920.1",
+                "assemblies": ["GRCh37", "GRCh38"],
+                "last_annotation_release": {"GRCh38": None},
+            },
+            1,
+        ),
+        (
+            {
+                "id": "NC_012920.1",
+                "assemblies": ["GRCh37", "GRCh38"],
+                "last_annotation_release": {"GRCh37": "1"},
+            },
+            0,
+        ),
+        (
+            {
+                "id": "NC_012920.1",
+                "assemblies": ["GRCh37", "GRCh38"],
+                "last_annotation_release": {"GRCh37": "1", "GRCh38": "2"},
+            },
+            2,
+        ),
+    ],
+)
+def test_get_annotation_age(reference, expected):
+    assert get_annotation_age(reference) == expected
+
+
+@pytest.mark.parametrize(
+    "last_release,newest,expected",
+    [
+        # No history: in the newest release.
+        ({}, {"GRCh38": "2"}, True),
+        ({}, {}, True),
+        # Only in the newest GRCh37 release, on a sequence of both assemblies.
+        ({"GRCh38": None}, {"GRCh38": "2", "GRCh37": "7"}, True),
+        # Only in older releases, in every assembly.
+        ({"GRCh38": "1"}, {"GRCh38": "2"}, False),
+        ({"GRCh38": "1", "GRCh37": None}, {"GRCh38": "2", "GRCh37": "7"}, False),
+    ],
+)
+def test_is_still_annotated(last_release, newest, expected):
+    assert is_still_annotated(last_release, newest) == expected
+
+
+@pytest.fixture
+def annotation_index(monkeypatch, tmp_path):
+    """
+    A GRCh38 sequences index with the release names: NC_1.1 in both releases, NW_1.1 (a
+    replaced patch) only in the first one.
+    """
+    index = {
+        "assembly_id": "GRCh38",
+        "annotation_releases": {"20230315": "RS_2023_03", "20261107": "RS_2026_11"},
+        "releases": {"20230315": "GRCh38.p13", "20261107": "GRCh38.p14"},
+        "sequences": {
+            "NC_1.1": {"releases": ["20230315", "20261107"]},
+            "NW_1.1": {"releases": ["20230315"]},
+        },
+    }
+    (tmp_path / "GRCh38.sequences.json").write_text(json.dumps(index))
+    monkeypatch.setitem(settings, "MUTALYZER_ASSEMBLY_INDEX_DIR", str(tmp_path))
+    _annotation_releases.cache_clear()
+    yield
+    _annotation_releases.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "reference_id,assemblies,last_release,expected",
+    [
+        ("NC_1.1", ["GRCh38"], None, {"GRCh38": "RS_2026_11"}),
+        ("NC_1.1", ["GRCh38"], {"GRCh38": "20230315"}, {"GRCh38": "RS_2023_03"}),
+        ("NW_1.1", ["GRCh38"], None, {"GRCh38": "RS_2023_03"}),
+        # Never annotated in GRCh37.
+        ("NC_1.1", ["GRCh37", "GRCh38"], {"GRCh37": None}, {"GRCh38": "RS_2026_11"}),
+    ],
+)
+def test_get_annotation_releases(
+    annotation_index, reference_id, assemblies, last_release, expected
+):
+    assert get_annotation_releases(reference_id, assemblies, last_release) == expected
+
+
+@pytest.mark.parametrize(
+    "last_release,expected",
+    [
+        (None, {"GRCh38": "GRCh38.p14"}),
+        ({"GRCh38": "20230315"}, {"GRCh38": "GRCh38.p13"}),
+    ],
+)
+def test_get_annotation_assemblies(annotation_index, last_release, expected):
+    assert get_annotation_assemblies("NC_1.1", ["GRCh38"], last_release) == expected
+
+
+@pytest.mark.parametrize(
+    "reference_id,releases,expected",
+    [
+        (
+            "NC_1.1",
+            ["20230315", "20261107"],
+            {
+                "assemblies": ["GRCh38"],
+                "annotation_releases": {"GRCh38": "RS_2026_11"},
+                "annotation_assemblies": {"GRCh38": "GRCh38.p14"},
+            },
+        ),
+        (
+            "NC_1.1",
+            ["20230315"],
+            {
+                "assemblies": ["GRCh38"],
+                "last_annotation_release": {"GRCh38": "20230315"},
+                "annotation_releases": {"GRCh38": "RS_2023_03"},
+                "annotation_assemblies": {"GRCh38": "GRCh38.p13"},
+            },
+        ),
+        # Not an assembly sequence (e.g., NG_, LRG, ENST).
+        ("NG_1.1", ["20230315", "20261107"], {}),
+    ],
+)
+def test_get_transcript_annotation(annotation_index, reference_id, releases, expected):
+    # The history in the model qualifiers.
+    qualifiers = {"history": {"releases": {"GRCh38": releases}}}
+    assert get_transcript_annotation(reference_id, qualifiers) == expected
+
+
+@pytest.fixture
+def transcript_references_index(monkeypatch):
+    index = {
+        "NM_003002.4": [{"id": "NC_000011.10"}],
+        "NM_003002.10": [{"id": "NC_1.1"}],
+        "NM_003002.3": [{"id": "NC_000011.10"}],
+        "NM_000001.1": [],
+        "ATP6": [{"id": "NC_012920.1"}],
+    }
+    monkeypatch.setattr(
+        "mutalyzer_retriever.reference.get_transcript_references_index", lambda: index
+    )
+    _transcript_versions.cache_clear()
+    yield
+    _transcript_versions.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "transcript_id,expected",
+    [
+        # Oldest first, by version number (10 after 4).
+        (
+            "NM_003002.4",
+            [
+                {"id": "NM_003002.3", "references": [{"id": "NC_000011.10"}]},
+                {"id": "NM_003002.4", "references": [{"id": "NC_000011.10"}]},
+                {"id": "NM_003002.10", "references": [{"id": "NC_1.1"}]},
+            ],
+        ),
+        ("ATP6", [{"id": "ATP6", "references": [{"id": "NC_012920.1"}]}]),
+        ("NM_999999.1", []),
+    ],
+)
+def test_get_transcript_versions_from_index(
+    transcript_references_index, transcript_id, expected
+):
+    assert get_transcript_versions_from_index(transcript_id) == expected
+
+
+def test_select_transcript_references_still_annotated_first():
+    references = [
+        {
+            "id": "NC_000009.12",
+            "assemblies": ["GRCh38"],
+            "last_annotation_release": {"GRCh38": "20250801"},
+        },
+        {
+            "id": "NT_1.1",
+            "assemblies": ["GRCh37", "GRCh38"],
+            "last_annotation_release": {"GRCh38": None},
+        },
+        {"id": "NW_1.1", "assemblies": ["GRCh38"]},
+    ]
+    assert [r["id"] for r in select_transcript_references(references)] == [
+        "NW_1.1",
+        "NT_1.1",
+        "NC_000009.12",
+    ]
 
 
 def test_get_assembly_chromosome_accession_no_index(monkeypatch):
