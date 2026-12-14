@@ -320,6 +320,79 @@ To write both references indices from all the models in ``--models``:
 The assemblies are taken from the ``*.sequences.json`` files, which must already be in
 ``--output``.
 
+The references indices take from the models if a transcript is partial, NCBI's note on
+its differences and its history across the releases. Models written by version 0.7.4 or
+earlier do not have these, and ``ncbi_references_index`` cannot add them: write the
+models again with ``ncbi_assemblies``. Otherwise, e.g., ``NM_182705.3`` looks complete on
+``NC_000017.11``, so ``--assembly GRCh38`` below gives the chromosome, not the patch.
+
+To see what the indices have for an id, a transcript, a gene or a sequence, use
+``--assembly_index``. Each index that knows the id gives its entries:
+
+.. code-block:: console
+
+    $ mutalyzer_retriever --id NM_182705.3 --assembly_index --indent 2
+    {
+      "transcript_references": [
+        {
+          "id": "NC_000017.11",
+          "assemblies": [
+            "GRCh38"
+          ],
+          "partial": true,
+          "differences": "The RefSeq transcript aligns at 90% coverage compared to this genomic sequence"
+        },
+        ...
+      ]
+    }
+
+Without ``--id``, ``--assembly_index`` gives an overview of the assemblies: their
+sequences per role and, per release, NCBI's name of the annotation release and the
+assembly patch:
+
+.. code-block:: console
+
+    $ mutalyzer_retriever --assembly_index --indent 2
+    {
+      "GRCh37": {
+        "organism": "Homo sapiens (human)",
+        "taxon": "9606",
+        "sequences": {
+          "assembled-molecule": 25,
+          ...
+        },
+        "releases": {
+          "20190906": {
+            "annotation_release": "105.20190906",
+            "assembly": "GRCh37.p13"
+          },
+          ...
+
+The versions of a transcript, oldest first, with their references:
+
+.. code-block:: console
+
+    $ mutalyzer_retriever --id NM_003002.3 --transcript_versions
+    [{"id": "NM_003002.3", "references": [{"id": "NC_000011.10", "assemblies": ["GRCh38"], ...
+
+The reference to use for an id in an assembly: for a sequence its accession, given by its
+accession or a name, and for a transcript or a gene the reference it is best annotated
+on there (e.g., a patch, if the transcript is partial on the chromosome):
+
+.. code-block:: console
+
+    $ mutalyzer_retriever --id chr17_KV766196v1_fix --assembly GRCh38
+    {"id": "NW_017363817.1"}
+    $ mutalyzer_retriever --id NM_182705.3 --assembly GRCh38
+    {"id": "NW_017363817.1"}
+    $ mutalyzer_retriever --id NM_182705.3 --assembly GRCh37
+    {"id": "NC_000017.10"}
+
+With ``MUTALYZER_API_URL`` set, the transcript and gene parts come from the cache API.
+The sequences and the overview are only read from the local ``*.sequences.json`` files,
+so they are empty without them. Chromosome names (e.g., ``chr17``) are known also without
+the indices.
+
 
 Retrieve related reference ids
 ------------------------------

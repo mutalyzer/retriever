@@ -5,11 +5,26 @@ CLI entry point.
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from . import description, info
-from .configuration import DEFAULT_TIMEOUT
+from .configuration import DEFAULT_TIMEOUT, cache_url, settings
+from .reference import (
+    get_assemblies_overview,
+    get_assembly_id,
+    get_indexed_sequence,
+    get_sequence_in_assembly,
+)
 from .related import get_cds_to_mrna, get_related
-from .retriever import retrieve_model, retrieve_model_from_file, retrieve_raw
+from .retriever import (
+    get_chromosome_from_selector,
+    get_gene_references,
+    get_transcript_references,
+    get_transcript_versions,
+    retrieve_model,
+    retrieve_model_from_file,
+    retrieve_raw,
+)
 from .sources.ncbi_assemblies import (
     annotations_summary,
     load_metadata,
@@ -47,7 +62,10 @@ def _args_parser():
         choices=["gff3", "genbank", "json", "fasta"],
     )
 
-    parser.add_argument(
+    # One operation on the id at a time.
+    operation = parser.add_mutually_exclusive_group()
+
+    operation.add_argument(
         "-p", "--parse", help="parse reference content", action="store_true"
     )
 
@@ -59,12 +77,29 @@ def _args_parser():
         default="all",
     )
 
-    parser.add_argument(
+    operation.add_argument(
         "-r", "--related", help="retrieve related reference ids", action="store_true"
     )
 
-    parser.add_argument(
+    operation.add_argument(
         "--mrna_id", help="retrieve the mrna_id from the cds_id", action="store_true"
+    )
+
+    operation.add_argument(
+        "--assembly_index",
+        help="what the assembly index has for the id, or without an id an overview"
+        " of the assemblies",
+        action="store_true",
+    )
+
+    operation.add_argument(
+        "--transcript_versions",
+        help="the versions of the transcript accession in the assembly index",
+        action="store_true",
+    )
+
+    operation.add_argument(
+        "--assembly", help="the reference to use for the id in an assembly, e.g., GRCh38"
     )
 
     parser.add_argument(
@@ -201,8 +236,31 @@ def _args_parser():
     return parser
 
 
+# The operations on the id (see _args_parser).
+OPERATIONS = (
+    "parse",
+    "related",
+    "mrna_id",
+    "assembly_index",
+    "transcript_versions",
+    "assembly",
+)
+
+
+def _parse_args(parser, args=None):
+    parsed = parser.parse_args(args)
+    # E.g., from an empty shell variable.
+    if parsed.assembly == "":
+        parser.error("--assembly needs an assembly, e.g., GRCh38")
+    if parsed.command and any(getattr(parsed, o) for o in OPERATIONS):
+        parser.error(f"{parsed.command} does not take an operation on the id")
+    if (parsed.transcript_versions or parsed.assembly) and not parsed.id:
+        parser.error("--transcript_versions and --assembly need --id")
+    return parsed
+
+
 def parse_args(args=None):
-    return _args_parser().parse_args(args)
+    return _parse_args(_args_parser(), args)
 
 
 def _write_model(model, args):
@@ -276,6 +334,78 @@ def _cds_to_mrna(args):
     print(json.dumps(output, indent=args.indent))
 
 
+REFERENCES = ("transcript_references.json", "gene_references.json")
+INDEX_HELP = (
+    "Write it with `mutalyzer_retriever ncbi_assemblies` (or `ncbi_assemblies_index` and"
+    " `ncbi_references_index`) and add its directory to the configuration file; see"
+    ' "Write and use the assembly indices" in the docs.'
+)
+
+
+def _local(*names):
+    """The index files read locally: without the cache API, which reads them itself."""
+    return [] if cache_url() else list(names)
+
+
+def _note_missing_index(names):
+    """
+    To stderr, if the assembly index is not set or lacks one of the files `names` (when a
+    lookup found nothing).
+    """
+    if not names:
+        return
+    directory = settings.get("MUTALYZER_ASSEMBLY_INDEX_DIR")
+    if not directory:
+        not_set = "MUTALYZER_ASSEMBLY_INDEX_DIR is not set, so the index is not used."
+        print(f"{not_set} {INDEX_HELP}", file=sys.stderr)
+        return
+    missing = [name for name in names if not any(Path(directory).glob(name))]
+    if missing:
+        print(f"No {', '.join(missing)} in {directory}. " + INDEX_HELP, file=sys.stderr)
+
+
+def _assembly_index(args):
+    if args.id is None:
+        output = get_assemblies_overview()
+        needed = ["*.sequences.json"]
+    else:
+        # Every index that knows the id (e.g., a gene name that is also a transcript id).
+        found = {
+            "transcript_references": get_transcript_references(args.id, args.timeout),
+            "gene_references": get_gene_references(args.id, args.timeout),
+            "sequences": get_indexed_sequence(args.id),
+        }
+        output = {key: value for key, value in found.items() if value}
+        needed = ["*.sequences.json", *_local(*REFERENCES)]
+    if not output:
+        _note_missing_index(needed)
+    print(json.dumps(output, indent=args.indent))
+
+
+def _transcript_versions(args):
+    output = get_transcript_versions(args.id, args.timeout)
+    if not output:
+        _note_missing_index(_local("transcript_references.json"))
+    print(json.dumps(output, indent=args.indent))
+
+
+def _assembly(args):
+    assembly_id = get_assembly_id(args.assembly)
+    reference_id = None
+    if assembly_id is None:
+        print(f"Unknown assembly: {args.assembly}.", file=sys.stderr)
+    else:
+        # A sequence (accession or name), else a transcript or a gene.
+        reference_id = get_sequence_in_assembly(assembly_id, args.id)
+        if reference_id is None:
+            reference_id = get_chromosome_from_selector(
+                assembly_id, args.id, args.timeout
+            )
+        if reference_id is None:
+            _note_missing_index(["*.sequences.json", *_local(*REFERENCES)])
+    print(json.dumps({"id": reference_id}, indent=args.indent))
+
+
 def _retrieve_raw(args):
     output = retrieve_raw(
         reference_id=args.id,
@@ -316,6 +446,12 @@ def _endpoint(args):
         return _related
     if args.mrna_id:
         return _cds_to_mrna
+    if args.assembly_index:
+        return _assembly_index
+    if args.transcript_versions:
+        return _transcript_versions
+    if args.assembly:
+        return _assembly
     return _retrieve_raw
 
 
@@ -329,5 +465,5 @@ def main():
         args_parser.print_help(sys.stderr)
         sys.exit(1)
 
-    args = args_parser.parse_args()
+    args = _parse_args(args_parser)
     _endpoint(args)(args)

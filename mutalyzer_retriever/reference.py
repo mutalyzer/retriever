@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
@@ -253,6 +254,77 @@ def get_gene_references_index():
     {"id", "assemblies", "transcripts"}.
     """
     return _get_index("gene_references.json")
+
+
+@lru_cache
+def get_sequences_indices():
+    """
+    The sequences indices in the MUTALYZER_ASSEMBLY_INDEX_DIR setting (see
+    ncbi_assemblies.write_sequences_index) per assembly (e.g., "GRCh38"), empty without
+    it.
+    """
+    if not settings.get("MUTALYZER_ASSEMBLY_INDEX_DIR"):
+        return {}
+    indices = {}
+    directory = Path(settings["MUTALYZER_ASSEMBLY_INDEX_DIR"])
+    for path in sorted(directory.glob("*.sequences.json")):
+        index = json.loads(path.read_text(encoding="utf-8"))
+        indices[index["assembly_id"]] = index
+    return indices
+
+
+def get_indexed_sequence(accession):
+    """Per assembly, the entry of a sequence in the sequences indices, if any."""
+    return {
+        assembly_id: index["sequences"][accession]
+        for assembly_id, index in get_sequences_indices().items()
+        if accession in index["sequences"]
+    }
+
+
+def get_assemblies_overview():
+    """
+    Per assembly of the sequences indices: its organism and taxon, the number of its
+    sequences per role and, per release, NCBI's name of the annotation release (if
+    known) and the assembly name with its patch. E.g., for GRCh38, "20261107":
+    {"annotation_release": "RS_2026_11", "assembly": "GRCh38.p14"}.
+    """
+    overview = {}
+    for assembly_id, index in get_sequences_indices().items():
+        roles = Counter(sequence.get("role") for sequence in index["sequences"].values())
+        releases = {}
+        for freeze_date_id, assembly in sorted(index.get("releases", {}).items()):
+            release = {"assembly": assembly}
+            name = index.get("annotation_releases", {}).get(freeze_date_id)
+            if name:
+                release = {"annotation_release": name, **release}
+            releases[freeze_date_id] = release
+        overview[assembly_id] = {
+            "organism": index.get("organism"),
+            "taxon": index.get("taxon"),
+            "sequences": dict(roles),
+            "releases": releases,
+        }
+    return overview
+
+
+def get_sequence_in_assembly(assembly_id, sequence_id):
+    """
+    The RefSeq accession of a sequence of an assembly, given by its accession or one of
+    its names, None if it is not in the assembly. E.g., NW_017363817.1 in GRCh38 for
+    NW_017363817.1, chr17_KV766196v1_fix, HG2285_HG106_HG2252_PATCH or KV766196.1.
+    """
+    assembly_id = get_assembly_id(assembly_id)
+    if assembly_id is None or sequence_id is None:
+        return None
+    if sequence_id in ASSEMBLIES[assembly_id].values():
+        return sequence_id
+    if any(get_assembly_id(a) == assembly_id for a in get_indexed_sequence(sequence_id)):
+        return sequence_id
+    resolved = _resolve_in_assembly(assembly_id, sequence_id)
+    if resolved:
+        return resolved.get("refseq", resolved["accession"])
+    return None
 
 
 def _accession_version(transcript_id):

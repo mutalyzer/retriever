@@ -13,12 +13,16 @@ from mutalyzer_retriever.reference import (
     get_annotation_age,
     get_annotation_assemblies,
     get_annotation_releases,
+    get_assemblies_overview,
     get_assembly_chromosome_accession,
     get_assembly_id,
     get_assembly_order,
     get_chromosome_assembly,
     get_chromosome_options,
+    get_indexed_sequence,
     get_reference_in_assembly,
+    get_sequence_in_assembly,
+    get_sequences_indices,
     get_transcript_annotation,
     get_transcript_versions_from_index,
     is_chromosome_name,
@@ -81,8 +85,10 @@ def assembly_index(monkeypatch):
         settings, "MUTALYZER_ASSEMBLY_INDEX_DIR", str(Path(__file__).parent / "data")
     )
     _chromosome_ids.cache_clear()
+    get_sequences_indices.cache_clear()
     yield
     _chromosome_ids.cache_clear()
+    get_sequences_indices.cache_clear()
 
 
 @pytest.mark.parametrize(
@@ -246,8 +252,10 @@ def annotation_index(monkeypatch, tmp_path):
     (tmp_path / "GRCh38.sequences.json").write_text(json.dumps(index))
     monkeypatch.setitem(settings, "MUTALYZER_ASSEMBLY_INDEX_DIR", str(tmp_path))
     _annotation_releases.cache_clear()
+    get_sequences_indices.cache_clear()
     yield
     _annotation_releases.cache_clear()
+    get_sequences_indices.cache_clear()
 
 
 @pytest.mark.parametrize(
@@ -307,6 +315,71 @@ def test_get_transcript_annotation(annotation_index, reference_id, releases, exp
     # The history in the model qualifiers.
     qualifiers = {"history": {"releases": {"GRCh38": releases}}}
     assert get_transcript_annotation(reference_id, qualifiers) == expected
+
+
+def test_get_assemblies_overview(assembly_index):
+    assert get_assemblies_overview()["GRCh37"] == {
+        "organism": "Homo sapiens (human)",
+        "taxon": "9606",
+        "sequences": {
+            "assembled-molecule": 2,
+            "unlocalized-scaffold": 1,
+            "unplaced-scaffold": 3,
+            "fix-patch": 1,
+        },
+        # Without the release names in the index.
+        "releases": {
+            "20190906": {"assembly": "GRCh37.p13"},
+            "20220307": {"assembly": "GRCh37.p13"},
+            "20240902": {"assembly": "GRCh37.p13"},
+        },
+    }
+
+
+def test_get_assemblies_overview_release_names(annotation_index):
+    assert get_assemblies_overview()["GRCh38"]["releases"] == {
+        "20230315": {"annotation_release": "RS_2023_03", "assembly": "GRCh38.p13"},
+        "20261107": {"annotation_release": "RS_2026_11", "assembly": "GRCh38.p14"},
+    }
+
+
+def test_get_indexed_sequence(assembly_index):
+    assert list(get_indexed_sequence("NC_012920.1")) == ["GRCh37", "GRCh38"]
+    patch = get_indexed_sequence("NW_012132914.1")
+    assert patch["GRCh38"]["ucsc"] == "chr1_KQ031383v1_fix"
+    assert get_indexed_sequence("NM_182705.3") == {}
+
+
+@pytest.mark.parametrize(
+    "assembly_id,sequence_id,expected",
+    [
+        ("GRCh38", "NC_000017.11", "NC_000017.11"),
+        ("GRCh37", "NC_000017.11", None),
+        ("hg38", "NW_012132914.1", "NW_012132914.1"),
+        ("GRCh38", "chr1_KQ031383v1_fix", "NW_012132914.1"),
+        # A GenBank name: its RefSeq accession.
+        ("GRCh38", "KQ031383.1", "NW_012132914.1"),
+        ("GRCh38", "chr17", "NC_000017.11"),
+        ("T2T", "chr17", "NC_060941.1"),
+        ("GRCh37", "chr1_KQ031383v1_fix", None),
+        ("hg18", "chr17", None),
+        ("GRCh38", "NM_182705.3", None),
+    ],
+)
+def test_get_sequence_in_assembly(assembly_index, assembly_id, sequence_id, expected):
+    assert get_sequence_in_assembly(assembly_id, sequence_id) == expected
+
+
+def test_get_sequence_in_assembly_no_index(monkeypatch):
+    monkeypatch.delitem(settings, "MUTALYZER_ASSEMBLY_INDEX_DIR", raising=False)
+    _chromosome_ids.cache_clear()
+    get_sequences_indices.cache_clear()
+    # Chromosomes from the stored tables, the rest only with the index.
+    assert get_sequence_in_assembly("GRCh38", "chr17") == "NC_000017.11"
+    assert get_sequence_in_assembly("GRCh38", "chr1_KQ031383v1_fix") is None
+    assert get_assemblies_overview() == {}
+    _chromosome_ids.cache_clear()
+    get_sequences_indices.cache_clear()
 
 
 @pytest.fixture
