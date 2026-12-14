@@ -1,6 +1,7 @@
 from mutalyzer_retriever.cli import (
     _endpoint,
     _from_file,
+    _ncbi_references_index,
     _related,
     _retrieve_assemblies,
     _retrieve_model,
@@ -161,3 +162,14 @@ def test_ncbi_assemblies_downloaded():
     assert args.type is None
 
     assert _endpoint(args) == _retrieve_assemblies
+
+
+def test_ncbi_references_index():
+    command = "ncbi_references_index --models models --output index"
+    args = parse_args(command.split())
+
+    assert args.command == "ncbi_references_index"
+    assert args.models == "models"
+    assert args.output == "index"
+
+    assert _endpoint(args) == _ncbi_references_index

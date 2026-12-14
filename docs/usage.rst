@@ -251,6 +251,76 @@ download also the sequences (``--include_sequence``) in the same directory:
     - writing ./ncbi_annotation_models/NC_000023.10.sequence
 
 
+Write and use the assembly indices
+----------------------------------
+
+Besides the models, ``ncbi_assemblies`` writes indices in the ``--index_output``
+directory (``./ncbi_assembly_index`` by default):
+
+- ``<assembly>.sequences.json``: the names of the sequences of each assembly (e.g.,
+  ``chr17``), to resolve ids such as ``GRCh38(chr17)``, and the names of its annotation
+  releases (e.g., ``RS_2026_11``) with their assembly patches (e.g., ``GRCh38.p14``);
+- ``transcript_references.json``: for each transcript, the references it is annotated on;
+- ``gene_references.json``: for each gene name, the references it is annotated on, with
+  its transcripts there, to suggest transcripts for a gene name (e.g., ``SDHD:c.274G>T``)
+  and to resolve ids such as ``GRCh38(SDHD)``.
+
+The references indices include all the transcript versions, also those only in older
+releases. For each reference they give its assemblies and, if so, that the transcript is
+partial there, NCBI's note on its differences and its MANE tag (all its tags in the gene
+references). E.g., ``NM_182705.3`` is partial on ``NC_000017.11`` and MANE Select on the
+fix patch ``NW_017363817.1``.
+
+The ``last_annotation_release`` of a transcript on a reference gives, per assembly, the
+last release that annotates it there, as its freeze date:
+
+- no key for the assembly: annotated in the newest release, or no history available;
+- a date, e.g., ``"20250801"``: last annotated in that release;
+- ``null``: never annotated in that assembly.
+
+E.g., ``NM_000077.5`` on ``NC_000009.12`` has ``{"GRCh38": "20250801"}``, since it was
+replaced by ``NM_000077.6``. The tag is only given if the transcript is still annotated
+in the newest release of an assembly.
+
+To use the indices, add their directory to the configuration file:
+
+.. code-block:: console
+
+    $ echo MUTALYZER_ASSEMBLY_INDEX_DIR = /path/to/ncbi_assembly_index >> config.txt
+
+The files are read once, so restart the applications that use them after they change.
+With ``MUTALYZER_API_URL`` set, the retriever requests the transcript and gene
+references from the cache API, which reads ``transcript_references.json`` and
+``gene_references.json`` itself. The ``*.sequences.json`` files are always read locally.
+
+The indices can also be written without retrieving the models, e.g., after only some
+models were updated. To write the ``*.sequences.json`` files from the downloaded
+releases:
+
+.. code-block:: console
+
+    $ mutalyzer_retriever ncbi_assemblies_index --input ncbi_annotation_releases --output ncbi_assembly_index
+    Loading annotation releases:
+     - assembly: GRCh37
+    ...
+    Writing the sequences index:
+     - writing: ncbi_assembly_index/GRCh37.sequences.json
+     - writing: ncbi_assembly_index/GRCh38.sequences.json
+     - writing: ncbi_assembly_index/T2T-CHM13v2.sequences.json
+
+To write both references indices from all the models in ``--models``:
+
+.. code-block:: console
+
+    $ mutalyzer_retriever ncbi_references_index --models ncbi_annotation_models --output ncbi_assembly_index
+    Writing the transcript and gene references indices:
+     - writing: ncbi_assembly_index/transcript_references.json (433339 transcripts)
+     - writing: ncbi_assembly_index/gene_references.json (49445 genes)
+
+The assemblies are taken from the ``*.sequences.json`` files, which must already be in
+``--output``.
+
+
 Retrieve related reference ids
 ------------------------------
 

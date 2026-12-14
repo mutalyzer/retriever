@@ -14,6 +14,7 @@ from .sources.ncbi_assemblies import (
     annotations_summary,
     load_metadata,
     retrieve_assemblies,
+    write_references_indices,
     write_sequences_index,
 )
 
@@ -176,6 +177,20 @@ def _args_parser():
         "--assembly_id_start", help="assembly id should start with"
     )
 
+    parser_ncbi_references_index = subparsers.add_parser(
+        "ncbi_references_index",
+        help="write the transcript and gene references indices (transcript_references.json and"
+        " gene_references.json) from the models",
+    )
+    parser_ncbi_references_index.add_argument(
+        "--models", default="./ncbi_annotation_models", help="models directory path"
+    )
+    parser_ncbi_references_index.add_argument(
+        "--output",
+        default="./ncbi_assembly_index",
+        help="output (sequences index) directory path, where the assemblies are taken from",
+    )
+
     parser_assemblies_summary = subparsers.add_parser(
         "summary", help="gather references summary"
     )
@@ -280,6 +295,10 @@ def _ncbi_assemblies_index(args):
     write_sequences_index(load_metadata(args.input, args.assembly_id_start, gff3=False), args.output)
 
 
+def _ncbi_references_index(args):
+    write_references_indices(args.models, args.output)
+
+
 def _endpoint(args):
     if args.command == "from_file":
         return _from_file
@@ -289,6 +308,8 @@ def _endpoint(args):
         return _assemblies_summary
     if args.command == "ncbi_assemblies_index":
         return _ncbi_assemblies_index
+    if args.command == "ncbi_references_index":
+        return _ncbi_references_index
     if args.parse:
         return _retrieve_model
     if args.related:

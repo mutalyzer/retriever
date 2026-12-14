@@ -14,6 +14,7 @@ from ..configuration import cache_link
 from ..ids import parse_reference_id
 from ..parser import parse
 from ..parsers import gff3
+from ..reference import get_last_annotation_release, is_still_annotated
 from ..retriever import _link
 from ..util import get_range
 from .ncbi import fetch
@@ -433,6 +434,21 @@ def _report_info(xml_content, assembly_id=None):
     }
 
 
+def _annotation_name(xml_content):
+    """
+    NCBI's name of the annotation release of a report, e.g., RS_2026_11. Older releases
+    have none: then their number with the freeze date, e.g., 109.20211119, as their FTP
+    folder (except the first releases of 109 and 110, whose folders are only the number).
+    """
+    root = ET.fromstring(xml_content)
+    name = root.findtext(".//AnnotationName")
+    if name:
+        return name
+    number = root.findtext(".//AnnotationReleaseId")
+    freeze_date_id = root.findtext(".//FreezeDateId")
+    return f"{number}.{freeze_date_id}" if number and freeze_date_id else None
+
+
 def _with_gff3(gff3_releases, assembly_id, freeze_date_id):
     """If the GFF3 file of a release is to be loaded (all of them without gff3_releases)."""
     return gff3_releases is None or (assembly_id, freeze_date_id) in gff3_releases
@@ -774,6 +790,9 @@ def get_sequences_index(metadata):
             index["organism"] = _report_header(release["assembly_report"], "Organism name")
             # The patch level, e.g., GRCh38.p13, explains sequences added or replaced between releases.
             index["releases"][freeze_date_id] = _report_header(release["assembly_report"], "Assembly name")
+            name = _annotation_name(release["xml"]) if release.get("xml") else None
+            if name:
+                index.setdefault("annotation_releases", {})[freeze_date_id] = name
             regions = {}
             if "assembly_regions" in release:
                 for r in _report_rows(release["assembly_regions"]):
@@ -821,6 +840,115 @@ def write_sequences_index(metadata, directory_index):
         path = Path(directory_index) / f"{assembly_id}.sequences.json"
         print(f" - writing: {path}")
         path.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+
+
+def _is_partial(transcript):
+    """If the transcript or its CDS is partial, e.g., NM_182705.3 on chr17."""
+    return bool((transcript.get("qualifiers") or {}).get("partial")) or any(
+        (f.get("qualifiers") or {}).get("partial")
+        for f in transcript.get("features", [])
+        if f.get("type") == "CDS"
+    )
+
+
+def _transcript_references(model, ref_id, assemblies, newest=None):
+    """
+    The transcripts of a model, also those only in older releases, each with the
+    reference, its assemblies and, if any:
+    - partial: the transcript or its CDS is partial there;
+    - differences: NCBI's note on its differences (see gff3.parse);
+    - tag: its MANE tag, if still annotated in a newest release;
+    - last_annotation_release: see reference.get_last_annotation_release.
+    """
+    for gene in model.get("features", []):
+        for transcript in gene.get("features", []):
+            qualifiers = transcript.get("qualifiers", {})
+            if transcript.get("type") not in ("mRNA", "ncRNA", "transcript"):
+                continue
+            if not transcript.get("id"):
+                continue
+            reference = {"id": ref_id, "assemblies": assemblies}
+            last_release = get_last_annotation_release(qualifiers, newest or {})
+            if _is_partial(transcript):
+                reference["partial"] = True
+            if qualifiers.get("sequence_mismatch"):
+                reference["differences"] = qualifiers.get("sequence_mismatch_details", "differences")
+            mane = [t for t in qualifiers.get("tag", []) if t.startswith("MANE")]
+            if mane and is_still_annotated(last_release, newest or {}):
+                reference["tag"] = mane[0]
+            if last_release:
+                reference["last_annotation_release"] = last_release
+            yield transcript["id"], reference
+
+
+def _gene_references(model, ref_id, assemblies, newest=None):
+    """
+    The genes of a model, each with the reference, its assemblies and its transcripts,
+    also those only in older releases. Each transcript has its type (e.g., mRNA or ncRNA)
+    and, as in _transcript_references, partial, tag (all its tags) and
+    last_annotation_release.
+    """
+    for gene in model.get("features", []):
+        if gene.get("type") != "gene" or not gene.get("id"):
+            continue
+        transcripts = []
+        for transcript in gene.get("features", []):
+            if transcript.get("id") is None:
+                continue
+            qualifiers = transcript.get("qualifiers") or {}
+            last_release = get_last_annotation_release(qualifiers, newest or {})
+            entry = {"id": transcript["id"], "type": transcript.get("type")}
+            if _is_partial(transcript):
+                entry["partial"] = True
+            tag = qualifiers.get("tag")
+            if tag and is_still_annotated(last_release, newest or {}):
+                entry["tag"] = ", ".join(tag) if isinstance(tag, list) else tag
+            if last_release:
+                entry["last_annotation_release"] = last_release
+            transcripts.append(entry)
+        yield gene["id"], {"id": ref_id, "assemblies": assemblies, "transcripts": transcripts}
+
+
+def write_references_indices(directory_models, directory_index):
+    """
+    Write the references each transcript and each gene is annotated on, with their
+    assemblies from the sequences indices, as `transcript_references.json` and
+    `gene_references.json`. E.g., NM_182705.3 is partial on NC_000017.11 and MANE Select
+    on the fix patch NW_017363817.1. One model at a time.
+    """
+    print("\nWriting the transcript and gene references indices:")
+    assemblies = {}
+    newest_releases = {}  # {accession: {assembly_id: its newest release with it}}
+    for path in Path(directory_index).glob("*.sequences.json"):
+        index = json.loads(path.read_text(encoding="utf-8"))
+        for accession, sequence in index["sequences"].items():
+            assemblies.setdefault(accession, []).append(index["assembly_id"])
+            releases = sequence.get("releases")
+            if releases:
+                newest_releases.setdefault(accession, {})[index["assembly_id"]] = max(releases)
+    if not assemblies:
+        raise ValueError(f"No *.sequences.json in {directory_index}, needed for the assemblies.")
+    models = [p for p in sorted(Path(directory_models).glob("*.annotations")) if not p.is_symlink()]
+    if not models:
+        raise ValueError(f"No *.annotations in {directory_models}, needed for the references.")
+    transcripts = {}
+    genes = {}
+    for path in models:
+        ref_id = path.name.removesuffix(".annotations")
+        model = json.loads(path.read_text(encoding="utf-8"))
+        ref_assemblies = sorted(assemblies.get(ref_id, []))
+        newest = newest_releases.get(ref_id, {})
+        for transcript_id, reference in _transcript_references(model, ref_id, ref_assemblies, newest):
+            transcripts.setdefault(transcript_id, []).append(reference)
+        for gene_id, reference in _gene_references(model, ref_id, ref_assemblies, newest):
+            genes.setdefault(gene_id, []).append(reference)
+    for name, index, kind in (
+        ("transcript_references.json", transcripts, "transcripts"),
+        ("gene_references.json", genes, "genes"),
+    ):
+        path = Path(directory_index) / name
+        print(f" - writing: {path} ({len(index)} {kind})")
+        path.write_text(json.dumps(dict(sorted(index.items()))) + "\n", encoding="utf-8")
 
 
 def _split_releases(metadata, ref_id_start=None):
@@ -1173,6 +1301,7 @@ def retrieve_assemblies(
     )
 
     write_sequences_index(metadata, directory_index)
+    write_references_indices(directory_output, directory_index)
 
     if include_sequence:
         print("\nDownloading and writing the sequences:")

@@ -4,8 +4,15 @@ from pathlib import Path
 
 import pytest
 
+from mutalyzer_retriever.configuration import settings
+from mutalyzer_retriever.reference import (
+    get_gene_references_index,
+    get_transcript_references_index,
+)
+from mutalyzer_retriever.retriever import get_gene_references, get_transcript_references
 from mutalyzer_retriever.sources import ncbi_assemblies
 from mutalyzer_retriever.sources.ncbi_assemblies import (
+    _annotation_name,
     _merge,
     _report_info,
     _start_history,
@@ -111,6 +118,20 @@ def test_sequences_index():
     for assembly_id, index in indices.items():
         p = Path(__file__).parent / "data" / f"{assembly_id}.sequences.json"
         assert index == json.load(p.open())
+
+
+@pytest.mark.parametrize(
+    "xml,expected",
+    [
+        ("<R><BuildInfo><FreezeDateId>20261107</FreezeDateId><AnnotationName>RS_2026_11</AnnotationName>"
+         "</BuildInfo></R>", "RS_2026_11"),
+        ("<R><BuildInfo><AnnotationReleaseId>109</AnnotationReleaseId><FreezeDateId>20200228</FreezeDateId>"
+         "</BuildInfo></R>", "109.20200228"),
+        ("<R><BuildInfo><FreezeDateId>20190906</FreezeDateId></BuildInfo></R>", None),
+    ],
+)
+def test_annotation_name(xml, expected):
+    assert _annotation_name(xml) == expected
 
 
 def test_merge_history():
@@ -564,3 +585,92 @@ def test_link_unversioned_canonical_names_only(tmp_path):
     ncbi_assemblies.link_unversioned(tmp_path)
 
     assert os.readlink(tmp_path / "NC_000001.annotations") == "NC_000001.10.annotations"
+
+
+def test_write_references_indices_without_models(tmp_path):
+    # E.g., a mistyped --models path: the existing indices are kept.
+    (tmp_path / "GRCh38.sequences.json").write_text(json.dumps(
+        {"assembly_id": "GRCh38", "sequences": {"NC_000011.10": {"releases": ["1"]}}}))
+    (tmp_path / "gene_references.json").write_text('{"SDHD": []}\n')
+    with pytest.raises(ValueError):
+        ncbi_assemblies.write_references_indices(tmp_path / "missing", tmp_path)
+    assert (tmp_path / "gene_references.json").read_text() == '{"SDHD": []}\n'
+    assert not (tmp_path / "transcript_references.json").exists()
+
+
+def test_write_references_indices(tmp_path, monkeypatch):
+    def model(ref_id, *transcripts):
+        genes = [{"id": f"G{i}", "type": "gene", "features": [t]} for i, t in enumerate(transcripts)]
+        (tmp_path / f"{ref_id}.annotations").write_text(json.dumps({"id": ref_id, "features": genes}))
+
+    model(
+        "NC_000011.10",
+        {"id": "NM_053005.5", "type": "mRNA", "qualifiers": {"partial": True, "sequence_mismatch": True}},
+        {"id": "NM_000001.1", "type": "mRNA", "qualifiers": {"history": {"releases": {"GRCh38": ["1", "2"]}}}},
+        # Only in older releases (e.g., NM_182705.2), its tag is not passed on.
+        {"id": "NM_000002.1", "type": "mRNA", "qualifiers": {
+            "annotation_added_from": {}, "tag": ["MANE Select"], "history": {"releases": {"GRCh38": ["1"]}}}},
+    )
+    model("NW_025791792.1", {"id": "NM_053005.5", "type": "mRNA", "qualifiers": {
+        "sequence_mismatch": True, "sequence_mismatch_details": "2 substitutions", "tag": ["MANE Select"]}})
+    # Only the CDS is partial.
+    model("NT_2.1", {"id": "NM_000001.1", "type": "mRNA", "features": [
+        {"id": "NP_000001.1", "type": "CDS", "qualifiers": {"partial": True}}]})
+    # On both assemblies, only in the newest GRCh37 release: tag kept.
+    (tmp_path / "NT_3.1.annotations").write_text(json.dumps({"id": "NT_3.1", "features": [
+        {"id": "G9", "type": "gene", "features": [{"id": "NM_000003.1", "type": "mRNA", "qualifiers": {
+            "tag": ["MANE Select"], "history": {"releases": {"GRCh37": ["7"]}}}}]}]}))
+    index = {"assembly_id": "GRCh38", "sequences": {
+        "NC_000011.10": {"releases": ["1", "2"]}, "NW_025791792.1": {}, "NT_3.1": {"releases": ["2"]}}}
+    # The assemblies come from the sequences indices.
+    with pytest.raises(ValueError):
+        ncbi_assemblies.write_references_indices(tmp_path, tmp_path)
+    (tmp_path / "GRCh38.sequences.json").write_text(json.dumps(index))
+    (tmp_path / "GRCh37.sequences.json").write_text(json.dumps(
+        {"assembly_id": "GRCh37", "sequences": {"NT_3.1": {"releases": ["7"]}}}))
+
+    ncbi_assemblies.write_references_indices(tmp_path, tmp_path)
+
+    monkeypatch.setitem(settings, "MUTALYZER_ASSEMBLY_INDEX_DIR", str(tmp_path))
+    monkeypatch.setattr("mutalyzer_retriever.retriever.cache_url", lambda: None)
+    get_transcript_references_index.cache_clear()
+    assert get_transcript_references("NM_053005.5") == [
+        {"id": "NC_000011.10", "assemblies": ["GRCh38"], "partial": True, "differences": "differences"},
+        {"id": "NW_025791792.1", "assemblies": ["GRCh38"], "differences": "2 substitutions",
+         "tag": "MANE Select"},
+    ]
+    assert get_transcript_references("NM_000001.1") == [
+        {"id": "NC_000011.10", "assemblies": ["GRCh38"]},
+        {"id": "NT_2.1", "assemblies": [], "partial": True},
+    ]
+    assert get_transcript_references("NM_000002.1") == [
+        {"id": "NC_000011.10", "assemblies": ["GRCh38"], "last_annotation_release": {"GRCh38": "1"}}
+    ]
+    assert get_transcript_references("NM_000003.1") == [
+        {"id": "NT_3.1", "assemblies": ["GRCh37", "GRCh38"], "tag": "MANE Select",
+         "last_annotation_release": {"GRCh38": None}}
+    ]
+    assert list(json.loads((tmp_path / "transcript_references.json").read_text())) == [
+        "NM_000001.1", "NM_000002.1", "NM_000003.1", "NM_053005.5"
+    ]
+    get_transcript_references_index.cache_clear()
+
+    get_gene_references_index.cache_clear()
+    assert get_gene_references("G0") == [
+        {"id": "NC_000011.10", "assemblies": ["GRCh38"],
+         "transcripts": [{"id": "NM_053005.5", "type": "mRNA", "partial": True}]},
+        {"id": "NT_2.1", "assemblies": [], "transcripts": [{"id": "NM_000001.1", "type": "mRNA", "partial": True}]},
+        {"id": "NW_025791792.1", "assemblies": ["GRCh38"],
+         "transcripts": [{"id": "NM_053005.5", "type": "mRNA", "tag": "MANE Select"}]},
+    ]
+    # Also the transcripts only in older releases.
+    assert get_gene_references("G2") == [
+        {"id": "NC_000011.10", "assemblies": ["GRCh38"],
+         "transcripts": [{"id": "NM_000002.1", "type": "mRNA", "last_annotation_release": {"GRCh38": "1"}}]}
+    ]
+    assert get_gene_references("G9") == [
+        {"id": "NT_3.1", "assemblies": ["GRCh37", "GRCh38"],
+         "transcripts": [{"id": "NM_000003.1", "type": "mRNA", "tag": "MANE Select", "last_annotation_release": {"GRCh38": None}}]}
+    ]
+    assert get_gene_references("G3") == []
+    get_gene_references_index.cache_clear()
