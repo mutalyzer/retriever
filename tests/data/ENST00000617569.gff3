@@ -1,0 +1,12 @@
+##gff-version 3
+##sequence-region   6 26021649 26022050
+6	havana	ncRNA_gene	25992641	26041465	.	+	.	ID=gene:ENSG00000272462;Name=LINC02980;assembly_name=GRCh38;biotype=lncRNA;description=long intergenic non-protein coding RNA 2980 [Source:HGNC Symbol%3BAcc:HGNC:56046];gene_id=ENSG00000272462;logic_name=havana_homo_sapiens;version=5
+6	ensembl_havana	gene	26021649	26022847	.	+	.	ID=gene:ENSG00000278637;Name=H4C1;assembly_name=GRCh38;biotype=protein_coding;description=H4 clustered histone 1 [Source:HGNC Symbol%3BAcc:HGNC:4781];gene_id=ENSG00000278637;logic_name=ensembl_havana_gene_homo_sapiens;version=3
+6	havana_tagene	lnc_RNA	25992730	26030483	.	+	.	ID=transcript:ENST00000730116;Name=LINC02980-212;Parent=gene:ENSG00000272462;assembly_name=GRCh38;biotype=lncRNA;logic_name=havana_tagene_homo_sapiens;transcript_id=ENST00000730116;version=1
+6	havana_tagene	lnc_RNA	25992741	26041465	.	+	.	ID=transcript:ENST00000730115;Name=LINC02980-211;Parent=gene:ENSG00000272462;assembly_name=GRCh38;biotype=lncRNA;logic_name=havana_tagene_homo_sapiens;tag=Ensembl_canonical,gencode_primary;transcript_id=ENST00000730115;version=1
+6	ensembl_havana	mRNA	26021649	26022050	.	+	.	ID=transcript:ENST00000617569;Name=H4C1-201;Parent=gene:ENSG00000278637;assembly_name=GRCh38;biotype=protein_coding;ccdsid=CCDS4571.1;logic_name=ensembl_havana_transcript_homo_sapiens;tag=gencode_basic,Ensembl_canonical,gencode_primary,MANE_Select;transcript_id=ENST00000617569;transcript_support_level=NA (assigned to previous version 1);version=2
+6	havana	mRNA	26021649	26022847	.	+	.	ID=transcript:ENST00000850564;Name=H4C1-202;Parent=gene:ENSG00000278637;assembly_name=GRCh38;biotype=protein_coding;ccdsid=CCDS4571.1;logic_name=havana_homo_sapiens;tag=gencode_basic;transcript_id=ENST00000850564;version=1
+6	ensembl_havana	CDS	26021679	26021990	.	+	0	ID=CDS:ENSP00000479106;Parent=transcript:ENST00000617569;assembly_name=GRCh38;protein_id=ENSP00000479106;version=2
+6	havana	CDS	26021679	26021990	.	+	0	ID=CDS:ENSP00000520855;Parent=transcript:ENST00000850564;assembly_name=GRCh38;protein_id=ENSP00000520855;version=1
+6	ensembl_havana	exon	26021649	26022050	.	+	.	Name=ENSE00001415763;Parent=transcript:ENST00000617569;assembly_name=GRCh38;constitutive=0;ensembl_end_phase=-1;ensembl_phase=-1;exon_id=ENSE00001415763;rank=1;version=5
+6	havana	exon	26021649	26022847	.	+	.	Name=ENSE00004282124;Parent=transcript:ENST00000850564;assembly_name=GRCh38;constitutive=0;ensembl_end_phase=-1;ensembl_phase=-1;exon_id=ENSE00004282124;rank=1;version=1

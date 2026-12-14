@@ -110,6 +110,7 @@ QUALIFIERS = {
         "genome": "genome",
     },
     "CDS": {
+        "version": "version",  # Ensembl, e.g., ENSP00000307101 version 5
         "transl_except": "translation_exception",
         "exception": "exception",
         "transl_table": "translation_table",

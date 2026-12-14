@@ -98,8 +98,11 @@ def _translation(tark_translations, loc_region):
     for tark_translation in tark_translations:
         translation = _feature(tark_translation)
         translation["type"] = "CDS"
+        translation["qualifiers"] = {
+            "version": str(tark_translation["stable_id_version"])
+        }
         if loc_region == "MT":
-            translation["qualifiers"] = {"translation_table": "2"}
+            translation["qualifiers"]["translation_table"] = "2"
         translations.append(translation)
     return translations
 

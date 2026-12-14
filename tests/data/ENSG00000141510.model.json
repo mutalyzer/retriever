@@ -184,7 +184,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000410739"
+                "id": "ENSP00000410739",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -414,7 +417,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000488924"
+                "id": "ENSP00000488924",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -615,7 +621,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000519623"
+                "id": "ENSP00000519623",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -800,7 +809,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000352610"
+                "id": "ENSP00000352610",
+                "qualifiers": {
+                  "version": "4"
+                }
               }
             ]
           },
@@ -969,7 +981,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000484409"
+                "id": "ENSP00000484409",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -1122,7 +1137,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000481179"
+                "id": "ENSP00000481179",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -1291,7 +1309,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000478499"
+                "id": "ENSP00000478499",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -1460,7 +1481,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000477531"
+                "id": "ENSP00000477531",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -1629,7 +1653,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000481401"
+                "id": "ENSP00000481401",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -1782,7 +1809,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000484375"
+                "id": "ENSP00000484375",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -1983,7 +2013,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000478219"
+                "id": "ENSP00000478219",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -2200,7 +2233,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000481638"
+                "id": "ENSP00000481638",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -2433,7 +2469,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000391127"
+                "id": "ENSP00000391127",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -2666,7 +2705,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000398846"
+                "id": "ENSP00000398846",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -2899,7 +2941,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000480868"
+                "id": "ENSP00000480868",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -3132,7 +3177,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000482222"
+                "id": "ENSP00000482222",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -3349,7 +3397,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000519624"
+                "id": "ENSP00000519624",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -3563,7 +3614,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000424104"
+                "id": "ENSP00000424104",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -3793,7 +3847,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000426252"
+                "id": "ENSP00000426252",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -3991,7 +4048,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000423862"
+                "id": "ENSP00000423862",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -4208,7 +4268,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000391478"
+                "id": "ENSP00000391478",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -4374,7 +4437,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000425104"
+                "id": "ENSP00000425104",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -4591,7 +4657,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000473895"
+                "id": "ENSP00000473895",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -4808,7 +4877,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000482537"
+                "id": "ENSP00000482537",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -5028,7 +5100,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000269305"
+                "id": "ENSP00000269305",
+                "qualifiers": {
+                  "version": "4"
+                }
               }
             ]
           },
@@ -5226,7 +5301,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000519625"
+                "id": "ENSP00000519625",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -5443,7 +5521,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000519678"
+                "id": "ENSP00000519678",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -5644,7 +5725,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000519679"
+                "id": "ENSP00000519679",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -5845,7 +5929,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000458393"
+                "id": "ENSP00000458393",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -6062,7 +6149,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000519626"
+                "id": "ENSP00000519626",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -6476,7 +6566,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000575412"
+                "id": "ENSP00000575412",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -6693,7 +6786,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000593625"
+                "id": "ENSP00000593625",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -6910,7 +7006,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000593626"
+                "id": "ENSP00000593626",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -7127,7 +7226,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000593627"
+                "id": "ENSP00000593627",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -7328,7 +7430,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000593628"
+                "id": "ENSP00000593628",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -7545,7 +7650,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000619176"
+                "id": "ENSP00000619176",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -7775,7 +7883,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000745782"
+                "id": "ENSP00000745782",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           }
@@ -7855,7 +7966,10 @@
                   },
                   "strand": 1
                 },
-                "id": "ENSP00000397219"
+                "id": "ENSP00000397219",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -7912,7 +8026,10 @@
                   },
                   "strand": 1
                 },
-                "id": "ENSP00000324203"
+                "id": "ENSP00000324203",
+                "qualifiers": {
+                  "version": "5"
+                }
               }
             ]
           },
@@ -7969,7 +8086,10 @@
                   },
                   "strand": 1
                 },
-                "id": "ENSP00000411061"
+                "id": "ENSP00000411061",
+                "qualifiers": {
+                  "version": "2"
+                }
               }
             ]
           },
@@ -8026,7 +8146,10 @@
                   },
                   "strand": 1
                 },
-                "id": "ENSP00000434999"
+                "id": "ENSP00000434999",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -8084,7 +8207,10 @@
                   },
                   "strand": 1
                 },
-                "id": "ENSP00000602592"
+                "id": "ENSP00000602592",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -8138,7 +8264,10 @@
                   },
                   "strand": 1
                 },
-                "id": "ENSP00000695152"
+                "id": "ENSP00000695152",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           },
@@ -8195,7 +8324,10 @@
                   },
                   "strand": 1
                 },
-                "id": "ENSP00000695153"
+                "id": "ENSP00000695153",
+                "qualifiers": {
+                  "version": "1"
+                }
               }
             ]
           }

@@ -166,6 +166,8 @@ references = {
             "ENSG00000284190",
             # TP53: transcript (protein_coding_CDS_not_defined) as mRNA
             "ENSG00000141510",
+            # H4C1, as REST gives it now: the CDS has a version (ENSP00000479106.2)
+            "ENST00000617569",
         ]
     },
     "ensembl_tark": {

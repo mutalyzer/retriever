@@ -121,7 +121,10 @@
                   },
                   "strand": -1
                 },
-                "id": "ENSP00000307101"
+                "id": "ENSP00000307101",
+                "qualifiers": {
+                  "version": "5"
+                }
               }
             ]
           }

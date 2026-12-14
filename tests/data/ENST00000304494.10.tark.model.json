@@ -121,6 +121,9 @@
                     "position": 21974827
                   },
                   "strand": -1
+                },
+                "qualifiers": {
+                  "version": "5"
                 }
               }
             ]
