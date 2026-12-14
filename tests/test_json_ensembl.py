@@ -5,15 +5,8 @@ from mutalyzer_retriever import parser
 from mutalyzer_retriever.parsers.json_ensembl import _seq_from_rest
 
 
-def test_json_parse_does_not_fetch_sequence(monkeypatch):
-    def seq_from_rest(*args, **kwargs):
-        raise AssertionError("json_ensembl.parse() should not fetch sequence")
-
-    monkeypatch.setattr(
-        "mutalyzer_retriever.parsers.json_ensembl._seq_from_rest", seq_from_rest
-    )
-
-    tark_results = {
+def _tark_results(biotype="protein_coding"):
+    return {
         "results": [
             {
                 "stable_id": "ENST00000000000",
@@ -36,14 +29,44 @@ def test_json_parse_does_not_fetch_sequence(monkeypatch):
                         "name": "GENE",
                     }
                 ],
-                "biotype": "protein_coding",
+                "biotype": biotype,
             }
         ]
     }
 
-    model = parser.parse(tark_results, "json")
+
+def test_json_parse_does_not_fetch_sequence(monkeypatch):
+    def seq_from_rest(*args, **kwargs):
+        raise AssertionError("json_ensembl.parse() should not fetch sequence")
+
+    monkeypatch.setattr(
+        "mutalyzer_retriever.parsers.json_ensembl._seq_from_rest", seq_from_rest
+    )
+
+    model = parser.parse(_tark_results(), "json")
 
     assert model["type"] == "record"
+
+
+@pytest.mark.parametrize(
+    "biotype, transcript_type, qualifier",
+    [
+        ("nonsense_mediated_decay", "mRNA", None),
+        # As written as transcript in the GFF3: the biotype is kept.
+        ("protein_coding_CDS_not_defined", "mRNA", "protein_coding_CDS_not_defined"),
+        # E.g., ENST00000421469.3; ENST00000421469.2 is lincRNA, lncRNA since Ensembl 97.
+        ("lncRNA", "ncRNA", "lncRNA"),
+        ("lincRNA", "ncRNA", "lincRNA"),
+        ("processed_transcript", "ncRNA", "processed_transcript"),
+        ("processed_pseudogene", "processed_pseudogene", "processed_pseudogene"),
+    ],
+)
+def test_json_parse_transcript_type(biotype, transcript_type, qualifier):
+    model = parser.parse(_tark_results(biotype), "json")
+
+    transcript = model["features"][0]["features"][0]
+    assert transcript["type"] == transcript_type
+    assert transcript["qualifiers"].get("biotype") == qualifier
 
 
 def _unavailable(*args, **kwargs):

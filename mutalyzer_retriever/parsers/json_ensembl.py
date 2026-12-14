@@ -3,6 +3,55 @@ import requests
 from ..configuration import DEFAULT_TIMEOUT
 from ..util import f_e, make_location
 
+# Transcript biotypes in Tark (human Ensembl releases 75-116) that Ensembl's GFF3 writes as
+# mRNA (polymorphic_pseudogene: protein_coding_LoF since release 107).
+MRNA_BIOTYPES = (
+    "protein_coding",
+    "nonsense_mediated_decay",
+    "non_stop_decay",
+    "protein_coding_LoF",
+    "polymorphic_pseudogene",
+)
+# Those written as lnc_RNA, miRNA, snRNA, ... (ncRNA in parsers/gff3.py); the older ones
+# (e.g., lincRNA, antisense, processed_transcript) were written as lnc_RNA.
+NCRNA_BIOTYPES = (
+    "lncRNA",
+    "retained_intron",
+    "processed_transcript",
+    "miRNA",
+    "snRNA",
+    "snoRNA",
+    "scaRNA",
+    "sRNA",
+    "rRNA",
+    "Mt_rRNA",
+    "Mt_tRNA",
+    "ribozyme",
+    "vault_RNA",
+    # Became lncRNA in release 97 (known_ncrna miRNA, vaultRNA vault_RNA).
+    "lincRNA",
+    "antisense",
+    "antisense_RNA",
+    "sense_intronic",
+    "sense_overlapping",
+    "3prime_overlapping_ncRNA",
+    "3prime_overlapping_ncrna",
+    "bidirectional_promoter_lncRNA",
+    "bidirectional_promoter_lncrna",
+    "macro_lncRNA",
+    "non_coding",
+    "known_ncrna",
+    "vaultRNA",
+    "scRNA",
+)
+# The type parsers/gff3.py gives the others (than mRNA) in the GFF3 route.
+BIOTYPE_TYPES = {
+    "protein_coding_CDS_not_defined": "mRNA",
+    "misc_RNA": "transcript",
+    "artifact": "transcript",
+    **{biotype: "ncRNA" for biotype in NCRNA_BIOTYPES},
+}
+
 
 def _feature(raw_dict):
     """Convert a general tark sub-dictionary into our internal model.
@@ -57,18 +106,23 @@ def _translation(tark_translations, loc_region):
 
 def _transcript(tark_transcript, exon_features, translation_feature):
     """Convert transcript from tark list into internal transcript list.
-       - Tark has RNA type as protein_coding, change to internal RNA type mRNA.
+       - Tark has the biotype (e.g., protein_coding, lincRNA), change it to the type and
+         qualifiers of the GFF3 route (e.g., mRNA, ncRNA with the biotype).
     """
     transcript = {}
     transcript = _feature(tark_transcript)
-    transcript["type"] = tark_transcript["biotype"]
-    if transcript["type"] == "protein_coding":
-        transcript["type"] = "mRNA"
     transcript["qualifiers"] = {
         "assembly_name": tark_transcript["assembly"],
         "version": str(tark_transcript["stable_id_version"]),
         "tag": ["basic"],
     }
+    biotype = tark_transcript["biotype"]
+    if biotype in MRNA_BIOTYPES:
+        transcript["type"] = "mRNA"
+    else:
+        # Others (e.g., pseudogenes) as they are: the GFF3 route does not keep them.
+        transcript["type"] = BIOTYPE_TYPES.get(biotype, biotype)
+        transcript["qualifiers"]["biotype"] = biotype
     if tark_transcript.get("mane_transcript_type"):
         transcript["qualifiers"]["tag"].append(tark_transcript["mane_transcript_type"])
     transcript["features"] = exon_features + translation_feature

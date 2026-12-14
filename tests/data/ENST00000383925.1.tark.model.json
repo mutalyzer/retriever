@@ -37,7 +37,7 @@
         "features": [
           {
             "id": "ENST00000383925",
-            "type": "snRNA",
+            "type": "ncRNA",
             "location": {
               "type": "range",
               "start": {
@@ -55,7 +55,8 @@
               "tag": [
                 "basic"
               ],
-              "version": "1"
+              "version": "1",
+              "biotype": "snRNA"
             },
             "features": [
               {
