@@ -366,8 +366,9 @@ def _extract_special_qualifiers(qs):
     for q in qs:
         if q == "translation_exception":
             qs[q] = {"exceptions": _extract_translation_exception(qs[q])}
-    if "partial" in qs:
-        qs["partial"] = qs["partial"] == "true"
+    for flag in ("partial", "pseudo"):
+        if flag in qs:
+            qs[flag] = qs[flag] == "true"
 
 
 def _get_qualifiers(feature):
