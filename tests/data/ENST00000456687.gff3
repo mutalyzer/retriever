@@ -1,0 +1,7 @@
+##gff-version 3
+##sequence-region   1 2566410 2569888
+1	havana	gene	2566410	2569888	.	+	.	ID=gene:ENSG00000225931;assembly_name=GRCh38;biotype=TEC;description=novel transcript;gene_id=ENSG00000225931;logic_name=havana_homo_sapiens;version=3
+1	havana	unconfirmed_transcript	2566410	2569888	.	+	.	ID=transcript:ENST00000456687;Parent=gene:ENSG00000225931;assembly_name=GRCh38;biotype=TEC;logic_name=havana_homo_sapiens;tag=gencode_basic,Ensembl_canonical,gencode_primary;transcript_id=ENST00000456687;transcript_support_level=5;version=3
+1	havana	exon	2566410	2566605	.	+	.	Name=ENSE00001889931;Parent=transcript:ENST00000456687;assembly_name=GRCh38;constitutive=1;ensembl_end_phase=-1;ensembl_phase=-1;exon_id=ENSE00001889931;rank=1;version=1
+1	havana	exon	2567866	2568054	.	+	.	Name=ENSE00001659318;Parent=transcript:ENST00000456687;assembly_name=GRCh38;constitutive=1;ensembl_end_phase=-1;ensembl_phase=-1;exon_id=ENSE00001659318;rank=2;version=1
+1	havana	exon	2568977	2569888	.	+	.	Name=ENSE00001624410;Parent=transcript:ENST00000456687;assembly_name=GRCh38;constitutive=1;ensembl_end_phase=-1;ensembl_phase=-1;exon_id=ENSE00001624410;rank=3;version=1

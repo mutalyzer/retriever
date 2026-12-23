@@ -168,6 +168,9 @@ references = {
             "ENSG00000141510",
             # H4C1, as REST gives it now: the CDS has a version (ENSP00000479106.2)
             "ENST00000617569",
+            # processed_transcript and pseudogenic_transcript as ncRNA
+            "ENST00000642887",
+            "ENST00000456687",  # unconfirmed_transcript (TEC) as ncRNA
         ]
     },
     "ensembl_tark": {

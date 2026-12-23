@@ -1,0 +1,507 @@
+{
+  "annotations": {
+    "id": "10",
+    "type": "record",
+    "location": {
+      "type": "range",
+      "start": {
+        "type": "point",
+        "position": 22475454
+      },
+      "end": {
+        "type": "point",
+        "position": 22478026
+      }
+    },
+    "features": [
+      {
+        "type": "ncRNA_gene",
+        "location": {
+          "type": "range",
+          "start": {
+            "type": "point",
+            "position": 22439953
+          },
+          "end": {
+            "type": "point",
+            "position": 22479480
+          },
+          "strand": -1
+        },
+        "id": "ENSG00000286810",
+        "qualifiers": {
+          "assembly_name": "GRCh38",
+          "version": "2"
+        },
+        "features": [
+          {
+            "type": "ncRNA",
+            "location": {
+              "type": "range",
+              "start": {
+                "type": "point",
+                "position": 22439953
+              },
+              "end": {
+                "type": "point",
+                "position": 22479480
+              },
+              "strand": -1
+            },
+            "id": "ENST00000652874",
+            "qualifiers": {
+              "assembly_name": "GRCh38",
+              "biotype": "lncRNA",
+              "version": "1"
+            }
+          },
+          {
+            "type": "ncRNA",
+            "location": {
+              "type": "range",
+              "start": {
+                "type": "point",
+                "position": 22439966
+              },
+              "end": {
+                "type": "point",
+                "position": 22479453
+              },
+              "strand": -1
+            },
+            "id": "ENST00000658386",
+            "qualifiers": {
+              "assembly_name": "GRCh38",
+              "biotype": "lncRNA",
+              "version": "1"
+            }
+          },
+          {
+            "type": "ncRNA",
+            "location": {
+              "type": "range",
+              "start": {
+                "type": "point",
+                "position": 22476977
+              },
+              "end": {
+                "type": "point",
+                "position": 22478194
+              },
+              "strand": -1
+            },
+            "id": "ENST00000753520",
+            "qualifiers": {
+              "assembly_name": "GRCh38",
+              "biotype": "lncRNA",
+              "version": "1"
+            },
+            "features": [
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22476977
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22478194
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00004100771"
+              }
+            ]
+          },
+          {
+            "type": "ncRNA",
+            "location": {
+              "type": "range",
+              "start": {
+                "type": "point",
+                "position": 22477043
+              },
+              "end": {
+                "type": "point",
+                "position": 22479473
+              },
+              "strand": -1
+            },
+            "id": "ENST00000753519",
+            "qualifiers": {
+              "assembly_name": "GRCh38",
+              "biotype": "lncRNA",
+              "version": "1"
+            },
+            "features": [
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22477043
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22478138
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00004100772"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "ncRNA_gene",
+        "location": {
+          "type": "range",
+          "start": {
+            "type": "point",
+            "position": 22475453
+          },
+          "end": {
+            "type": "point",
+            "position": 22476944
+          },
+          "strand": -1
+        },
+        "id": "ENSG00000303659",
+        "qualifiers": {
+          "assembly_name": "GRCh38",
+          "version": "1"
+        },
+        "features": [
+          {
+            "type": "ncRNA",
+            "location": {
+              "type": "range",
+              "start": {
+                "type": "point",
+                "position": 22475453
+              },
+              "end": {
+                "type": "point",
+                "position": 22476441
+              },
+              "strand": -1
+            },
+            "id": "ENST00000796377",
+            "qualifiers": {
+              "assembly_name": "GRCh38",
+              "biotype": "lncRNA",
+              "version": "1"
+            },
+            "features": [
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22476329
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22476441
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00004181973"
+              },
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22475453
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22476153
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00004181974"
+              }
+            ]
+          },
+          {
+            "type": "ncRNA",
+            "location": {
+              "type": "range",
+              "start": {
+                "type": "point",
+                "position": 22475464
+              },
+              "end": {
+                "type": "point",
+                "position": 22476942
+              },
+              "strand": -1
+            },
+            "id": "ENST00000796375",
+            "qualifiers": {
+              "assembly_name": "GRCh38",
+              "biotype": "lncRNA",
+              "version": "1"
+            },
+            "features": [
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22476752
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22476942
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00004181970"
+              },
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22475464
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22476153
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00004181972"
+              }
+            ]
+          },
+          {
+            "type": "ncRNA",
+            "location": {
+              "type": "range",
+              "start": {
+                "type": "point",
+                "position": 22475464
+              },
+              "end": {
+                "type": "point",
+                "position": 22476944
+              },
+              "strand": -1
+            },
+            "id": "ENST00000796374",
+            "qualifiers": {
+              "assembly_name": "GRCh38",
+              "biotype": "lncRNA",
+              "version": "1"
+            },
+            "features": [
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22476757
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22476944
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00004181971"
+              },
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22475464
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22476153
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00004181972"
+              }
+            ]
+          },
+          {
+            "type": "ncRNA",
+            "location": {
+              "type": "range",
+              "start": {
+                "type": "point",
+                "position": 22475681
+              },
+              "end": {
+                "type": "point",
+                "position": 22476790
+              },
+              "strand": -1
+            },
+            "id": "ENST00000796376",
+            "qualifiers": {
+              "assembly_name": "GRCh38",
+              "biotype": "lncRNA",
+              "version": "1"
+            },
+            "features": [
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22476599
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22476790
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00004181969"
+              },
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22475681
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22476153
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00004181968"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "pseudogene",
+        "location": {
+          "type": "range",
+          "start": {
+            "type": "point",
+            "position": 22475454
+          },
+          "end": {
+            "type": "point",
+            "position": 22478026
+          },
+          "strand": -1
+        },
+        "id": "ENSG00000285254",
+        "qualifiers": {
+          "assembly_name": "GRCh38",
+          "version": "2"
+        },
+        "features": [
+          {
+            "type": "ncRNA",
+            "location": {
+              "type": "range",
+              "start": {
+                "type": "point",
+                "position": 22475454
+              },
+              "end": {
+                "type": "point",
+                "position": 22478026
+              },
+              "strand": -1
+            },
+            "id": "ENST00000642887",
+            "qualifiers": {
+              "assembly_name": "GRCh38",
+              "biotype": "processed_transcript",
+              "version": "1"
+            },
+            "features": [
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22475454
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22478026
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00003827996"
+              }
+            ]
+          },
+          {
+            "type": "ncRNA",
+            "location": {
+              "type": "range",
+              "start": {
+                "type": "point",
+                "position": 22475941
+              },
+              "end": {
+                "type": "point",
+                "position": 22476064
+              },
+              "strand": -1
+            },
+            "id": "ENST00000674076",
+            "qualifiers": {
+              "assembly_name": "GRCh38",
+              "biotype": "transcribed_unitary_pseudogene",
+              "version": "1"
+            },
+            "features": [
+              {
+                "type": "exon",
+                "location": {
+                  "type": "range",
+                  "start": {
+                    "type": "point",
+                    "position": 22475941
+                  },
+                  "end": {
+                    "type": "point",
+                    "position": 22476064
+                  },
+                  "strand": -1
+                },
+                "id": "ENSE00003896515"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "sequence": {
+    "seq": "CTTTCTCGGGCTGAACGCGGCTGGGCTCCCCCAAGGCCTCCCCTTGCTGACGGCTCCACGCCTGCTGGACGAGAAGCGGCCTCCCCGGGGCGTCGCAAGCCCCTGGGACAAGAAGAGGAGCCGACATTGAGGGAGACCTGAGCAGTGGACGCAGGCAGCGTCAGCCTGGGCGTCCCCGGAGTCGCGGCGAGACCCTGGCTCCCCACCACCGCCCGGCTCTCAGCTTTGGCATCGCGTCTCCAGAGAGGGCGGTGGATGACGAGGAACTGCAGCAGTGTACGACCCCCGGGCTCCAGACGACCCTGGGGAGAGCGCGCAGAGTTCCTGGCTAGCGGCCCCCTCGCAGCCGGGCACCCCTTCTCGGCTGCGCGCAGCCACTTAGGGGCACAAGATAAGCCCCTGGGGAGGGAGCGGGCTGCAGGCGCGGTGGGGAAGAACGGCCCGGACGCAGCCGGGCACAGGGAAGGCCGGGCCTGCAGACTGGAGAGACGTGGGCTGCGGTGAAACCGTTAGGGCTGCTTTGCCGCGCACAGACGCGGAGGCCTTTACAAGGCCGGCAGGCCTCGCCCAGGGCCTGGGCCGCCGCAGGTGCCTTTGGGTCACACCCGGGGCGAATCCCACCCCCTCCTGGGGCCGCTTCTGTTTACCAAACCCCTCAGGCTATTGCGTTAGTTGTGCGGGGGAAGGATAGAGGCAGGGTCCTCTGGTGGAGGGGAGGGAACTGGGGACCCGGGGCTGCTGGGGACGCAGGCGACAGAATGAAAGGCGAAGAGGCGGCAGCTCGAATCTGTCTGGGGGTGATTTTAACCGGCGCAGAGGTGCAGCATATGCTTTCCAGGTTGGACTGCGGAATACAAAGAACGACTCTGAGCCCGGGGAGCCTCCTGACACCGAAACCAAACGATCCCGACCTAGGGGGGCTGAGTGGCAGGAGACTGGATTTTTTGTTGAGTTGCAATTAAAGGGAGATAATTAAGCCCGGAGCCGCGCAGCTTATTAATATTTATAGCCCGGAGCGACAGGGCCTGCGCTCGCTGGAAGCGGATTTGCAGGCCCAGGCGCGGAGCCGGTGTCTCCTGAGCCAGGGGCTTCGCAGACTCGGGAGGAGAAGGCTCGATGGGGAAATTGGGGAGCGTCCGCCTTCTGCGTTTCTCCTAATTACGCCAGCGGTCAAAGTCCGGCCGGGCCGGAACGTCCCGAAGGCCGGGAACCGCGCGATGCCCGAATGCGGGGCGACCCGGCCGCAGTATCCAGCATTTCGGAAGCCCAGTTAGGTCTCGTCTCTTTGTTAATTACCCAAACTGCATCTCGCAGTATGTTTCTGCCCACGGGGACAGACCGCGCGTTAAGGAAATGGCCCAATAATTAGGACTCGGGGTAGAATGTGTCTTATTTTCTTGGAGCATGTGGGGCAAAGGAGACAGTAGGTACATGCGGCCCTGGCTTTGGGGCAATTTTGCAAAAAAGAAAACGCCCTCCGGCCTCGAATTTCGTCCGCGGTCGGCCAGGCGCCGCGCTTTGGTTCCTTTCCCACTCCGCGGTCCCCGGGTGTGGGCCAAAGCCCGGACCGGCGGGAGGGGCTCCCGGTGCCCGCGTCGCTGGCCCGGCCTGGGGGATGCGCCCGAGCGGGCTGGAAGGAGGGGCTGCACAGGCGGCGCCCACAGGGTCGTAGCGCCCGGGCTGGGAGCCTGAGAGCGGTAGGTTCCCGGCCTGCGGCCGCGCGCTCAACTCCCGGAAAATGCGCGCGAAGCTTTTGCCGTTTGTACCGCACGCGGTTCTCGGATCTCTGCTTTTCGCGCACGGCCGGTGGGGGCGGGGAGGAAGCGCGGGTGGGAGTGGGCGGCCGCGGTTAGCTTCTCCTGTCCGAACGCAGGGTTTCACTGGGGCGCCGCTACGGTTCCTATGGCAACGCGGCTCCTCGACGCAGCCCAGGAGTCGCGGTCGCGGGAGGCTGCGCCGCGCACCGAGCTCTTCCCTGTGGCCGCCGCAGCCGCCAGCCTCTTCCTGCTCATGCTTTTCCTCATCTTCATCTCGGTCTGAGTGGGCTCTGGACCTCTCCACCAGCCTCTGCCCCAGAACTGTTAACTGCGGGGGGGAAAAAAGGAATTTGTCGTCGCAACGCGCGTTCCGATGGAGCCGCACGCCACAAAGGAAGACTCATGCTGCACCCCGCGGGGCAGATGCGGCGACACTGGACATCGCTGCACAGCTGGGTCTGCCCGTTTCCAGAGCTGCTTAGCGCCGACGCCCATAAATGAGGAGGACTCCCTGTGTATTAAAAGGGGGATCCGCAGGGTTTAATTTGATAAGGATTATAGCCTTCATAAAGGCATTTTTAACAAAAAGATGTAGGTGGCATGGTAATCGAGTATTATTTACGCATCTCTCCGCACACGCACTCATACCTGAAAACGTTTTGGCAGGCACAAAATGATTTTTTTGTGTATAAAGAATGTGTGTAACTCGTGGATGGTGGGGTTCAGCAGGACAGATTAGTGACATTAGATAATTTACAACGAGGATTATGTTTGTGCTGAAAATAAAAGCTATATTGTTTATTTAGTTCATTGCC",
+    "description": "ENST00000642887.1 chromosome:GRCh38:10:22475455:22478026:-1"
+  }
+}

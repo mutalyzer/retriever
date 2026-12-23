@@ -72,6 +72,9 @@ NCRNA_TYPES = (
     "vault_RNA",  # NC_000005.10(NR_030583.3)
     "scRNA",  # NC_000014.9(NR_002715.1)
     "piRNA",  # NR_055330.1 (C. elegans)
+    "pseudogenic_transcript",  # In ENST00000642887 (Ensembl)
+    "unconfirmed_transcript",  # ENST00000456687 (Ensembl, biotype TEC)
+    "processed_transcript",  # ENST00000642887 (Ensembl)
     "precursor_RNA",  # NG_012232.1(NR_031646.1), miRNA precursor
     "primary_transcript",  # NC_000017.11(NR_029493.1) in NCBI annotation releases
     "ncRNA",  # NC_001806.2(HHV1gp00s01)

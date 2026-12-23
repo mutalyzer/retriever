@@ -43,6 +43,7 @@ NCRNA_BIOTYPES = (
     "known_ncrna",
     "vaultRNA",
     "scRNA",
+    "TEC",
 )
 # The type parsers/gff3.py gives the others (than mRNA) in the GFF3 route.
 BIOTYPE_TYPES = {
@@ -123,8 +124,10 @@ def _transcript(tark_transcript, exon_features, translation_feature):
     if biotype in MRNA_BIOTYPES:
         transcript["type"] = "mRNA"
     else:
-        # Others (e.g., pseudogenes) as they are: the GFF3 route does not keep them.
-        transcript["type"] = BIOTYPE_TYPES.get(biotype, biotype)
+        # Pseudogenes (but polymorphic_pseudogene, above) as ncRNA. Others (e.g., TR_V_gene)
+        # as they are: the GFF3 route does not keep them.
+        default_type = "ncRNA" if biotype.endswith("pseudogene") else biotype
+        transcript["type"] = BIOTYPE_TYPES.get(biotype, default_type)
         transcript["qualifiers"]["biotype"] = biotype
     if tark_transcript.get("mane_transcript_type"):
         transcript["qualifiers"]["tag"].append(tark_transcript["mane_transcript_type"])

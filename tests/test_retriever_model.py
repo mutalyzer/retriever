@@ -105,6 +105,12 @@ def test_unparsable_gff3():
         retrieve_model("NC_037304.1", "ncbi", "gff3")
 
 
+def test_requested_transcript_not_kept():
+    # A V_gene_segment is not kept (yet), and Mutalyzer crashed on the model without it.
+    with pytest.raises(ReferenceParseError):
+        retrieve_model("ENST00000390394", "ensembl_rest", "gff3")
+
+
 def test_translation_exception_split_codon():
     # A codon split by an intron is given as join(...), which crashed the parsing
     # of whole chromosomes in production (Xenopus, zebrafish, chicken, cow, etc.).

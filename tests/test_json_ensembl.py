@@ -58,7 +58,11 @@ def test_json_parse_does_not_fetch_sequence(monkeypatch):
         ("lncRNA", "ncRNA", "lncRNA"),
         ("lincRNA", "ncRNA", "lincRNA"),
         ("processed_transcript", "ncRNA", "processed_transcript"),
-        ("processed_pseudogene", "processed_pseudogene", "processed_pseudogene"),
+        ("processed_pseudogene", "ncRNA", "processed_pseudogene"),
+        ("polymorphic_pseudogene", "mRNA", None),
+        ("TEC", "ncRNA", "TEC"),
+        # Gene segments: not decided yet, as in Tark.
+        ("TR_V_gene", "TR_V_gene", "TR_V_gene"),
     ],
 )
 def test_json_parse_transcript_type(biotype, transcript_type, qualifier):

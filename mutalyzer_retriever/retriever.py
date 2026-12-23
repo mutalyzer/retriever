@@ -209,9 +209,14 @@ def _checked_id(reference_id):
 
 def _parse_gff3(reference_id, reference_content, reference_source):
     try:
-        return parser.parse(reference_content, "gff3", reference_source)
+        model = parser.parse(reference_content, "gff3", reference_source)
     except GFF3ParseError as e:
         raise ReferenceParseError(f"{reference_id}: {e}") from e
+    is_ensembl = parse_reference_id(reference_id)["type"] == "ensembl"
+    if is_ensembl and not _retrieved_id(reference_id, model):
+        # E.g., ENST00000390394, a V_gene_segment, which the parser does not keep.
+        raise ReferenceParseError(f"{reference_id}: not among the features kept")
+    return model
 
 
 def _sequence_not_retrieved(reference_source, error):

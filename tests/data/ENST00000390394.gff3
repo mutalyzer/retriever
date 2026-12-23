@@ -1,0 +1,8 @@
+##gff-version 3
+##sequence-region   7 142626649 142627399
+7	havana	gene	142626649	142627399	.	+	.	ID=gene:ENSG00000211747;Name=TRBV20-1;assembly_name=GRCh38;biotype=TR_V_gene;description=T cell receptor beta variable 20-1 [Source:HGNC Symbol%3BAcc:HGNC:12196];gene_id=ENSG00000211747;logic_name=havana_ig_gene_homo_sapiens;version=3
+7	havana	V_gene_segment	142626649	142627399	.	+	.	ID=transcript:ENST00000390394;Name=TRBV20-1-201;Parent=gene:ENSG00000211747;assembly_name=GRCh38;biotype=TR_V_gene;logic_name=havana_ig_gene_homo_sapiens;tag=gencode_basic,Ensembl_canonical,gencode_primary;transcript_id=ENST00000390394;transcript_support_level=NA;version=3
+7	havana	CDS	142626727	142626757	.	+	0	ID=CDS:ENSP00000374917;Parent=transcript:ENST00000390394;assembly_name=GRCh38;protein_id=ENSP00000374917;version=3
+7	havana	CDS	142627096	142627399	.	+	2	ID=CDS:ENSP00000374917;Parent=transcript:ENST00000390394;assembly_name=GRCh38;protein_id=ENSP00000374917;version=3
+7	havana	exon	142626649	142626757	.	+	.	Name=ENSE00001480989;Parent=transcript:ENST00000390394;assembly_name=GRCh38;constitutive=1;ensembl_end_phase=1;ensembl_phase=-1;exon_id=ENSE00001480989;rank=1;version=3
+7	havana	exon	142627096	142627399	.	+	.	Name=ENSE00002106212;Parent=transcript:ENST00000390394;assembly_name=GRCh38;constitutive=1;ensembl_end_phase=2;ensembl_phase=1;exon_id=ENSE00002106212;rank=2;version=1
